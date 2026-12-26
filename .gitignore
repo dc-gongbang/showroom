@@ -1,0 +1,15 @@
+shots/
+_shot.py
+*.pyc
+__pycache__/
+.DS_Store
+_notice_shot.py
+_ux_shot.py
+_sweep.py
+sweep/
+modal_pc.png
+modal_mobile.png
+after_confirm_pc.png
+after_confirm_mobile.png
+drawer_mobile.png
+ux_*.png

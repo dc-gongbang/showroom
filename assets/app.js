@@ -1,0 +1,1140 @@
+/* 디코 세팅 공방 — 쇼룸 (app.js) */
+(function () {
+  const SR = window.SR;
+  const CONCEPTS = SR.concepts;
+  const TONES = SR.tones;
+  const KAKAO = 'https://open.kakao.com/o/sPpOXS2i';
+
+  const ME = { id: 'me', name: '쇼룸 체험 중', initial: '쇼', tone: 0, status: 'online', isMe: true };
+  const byId = {};
+  CONCEPTS.forEach((c) => { byId[c.id] = c; });
+
+  const state = {
+    concept: 'clan',
+    channel: {},
+    forumPost: {},
+    collapsed: {},
+    membersClosed: false,
+    menuOpen: false,
+    membersOpen: false,
+    roleSel: {},
+    pollMe: null,
+    partyJoined: false,
+    attend: false,
+    music: { playing: true, pos: 72, shuffle: false, loop: false },
+    reactions: {},
+    solved: {},
+    ticket: null,
+    soundOpen: {},
+    voiceMuted: false,
+    voiceDeaf: false,
+    screenShare: false,
+    modal: null
+  };
+  let speakerSlot = 0;
+  const MUSIC_DUR = 257;
+
+  const $ = (id) => document.getElementById(id);
+  const appEl = $('app');
+  const client = $('client');
+  const rail = $('rail');
+  const mobileRail = $('mobileRail');
+  const sbServer = $('sbServer');
+  const channelList = $('channelList');
+  const sbUser = $('sbUser');
+  const chatHeader = $('chatHeader');
+  const chatScroll = $('chatScroll');
+  const voiceStage = $('voiceStage');
+  const tbTabs = $('tbTabs');
+  const membersEl = $('members');
+  const modalRoot = $('modalRoot');
+  const toastRoot = $('toastRoot');
+  const noticeRoot = $('noticeRoot');
+  const kakaoFab = document.querySelector('.kakao-fab');
+
+  /* ---------------- utils ---------------- */
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function md(text) {
+    let t = esc(text);
+    t = t.replace(/\{\{c\|([^}]+)\}\}/g, (_, n) => '<span class="mention">#' + n + '</span>');
+    t = t.replace(/\{\{v\|([^}]+)\}\}/g, (_, n) => '<span class="mention">🔊 ' + n + '</span>');
+    t = t.replace(/\{\{u\|([^}]+)\}\}/g, (_, n) => '<span class="mention">@' + n + '</span>');
+    t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    t = t.replace(/`([^`]+)`/g, '<code>$1</code>');
+    t = t.replace(/\n/g, '<br>');
+    return t;
+  }
+  function fmtTime(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+  function isMobile() { return window.matchMedia('(max-width: 960px)').matches; }
+
+  /* ---------------- time (가상 데모 날짜) ---------------- */
+  const DEMO_TODAY = { clan: '2026-12-21', azit: '2026-12-18', party: '2026-12-15', study: '2026-12-10' };
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function parseClock(t) {
+    const mm = String(t || '').match(/(오전|오후)\s*(\d{1,2}):(\d{2})/);
+    if (!mm) return { h: 20, m: 30 };
+    let h = parseInt(mm[2], 10) % 12;
+    if (mm[1] === '오후') h += 12;
+    return { h, m: parseInt(mm[3], 10) };
+  }
+  function demoDate(cp, t) {
+    const p = (DEMO_TODAY[cp.id] || '2026-12-21').split('-').map(Number);
+    const c = parseClock(t);
+    return new Date(p[0], p[1] - 1, p[2], c.h, c.m, 0);
+  }
+  function shiftDay(d, n) { const x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; }
+  function fmtStamp(d) {
+    const h24 = d.getHours();
+    const ap = h24 < 12 ? '오전' : '오후';
+    let h = h24 % 12; if (h === 0) h = 12;
+    return d.getFullYear() + '.' + pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()) + '. ' + ap + ' ' + h + ':' + pad2(d.getMinutes());
+  }
+  function fmtDayLabel(d) { return d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; }
+  function dayKey(d) { return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  function stampFromText(cp, t) { return fmtStamp(demoDate(cp, t)); }
+
+  function currentConcept() { return byId[state.concept]; }
+  function findChannel(cp, id) {
+    for (const cat of cp.categories) {
+      for (const ch of cat.channels) if (ch.id === id) return ch;
+    }
+    return null;
+  }
+  function currentChannel(cp) {
+    const ch = findChannel(cp, state.channel[cp.id]);
+    return ch || cp.categories[0].channels[0];
+  }
+  function ensureChannel(cp) {
+    const ch = findChannel(cp, state.channel[cp.id]);
+    if (!ch) {
+      outer: for (const cat of cp.categories) {
+        for (const c of cat.channels) { if (c.type === 'text') { state.channel[cp.id] = c.id; break outer; } }
+      }
+    }
+  }
+  function getMember(cp, id) {
+    if (id === 'me') return ME;
+    return cp.memberIndex[id] || { id, name: id, role: null, tone: 0, status: 'online' };
+  }
+  function memberColor(cp, m) {
+    const r = m && cp.roleIndex[m.role];
+    return (r && r.color) || '#e4e8ee';
+  }
+  function avHTML(m, size, opts) {
+    opts = opts || {};
+    const t = TONES[(m.tone == null ? 0 : m.tone) % TONES.length];
+    const dot = opts.dot ? '<span class="pdot ' + esc(m.status || 'online') + '"></span>' : '';
+    const bg = ' style="--t1:' + t[0] + ';--t2:' + t[1] + '"';
+    if (m.photo) {
+      return '<span class="av av' + size + ' av-photo"' + bg + ' aria-hidden="true"><img class="av-img" src="' + esc(m.photo) + '" alt="" loading="lazy">' + dot + '</span>';
+    }
+    return '<span class="av av' + size + '"' + bg + ' aria-hidden="true"><svg class="clyde" aria-hidden="true"><use href="#i-clyde"/></svg>' + dot + '</span>';
+  }
+  function botBadge(m) { return m.bot ? '<span class="mh-bot">봇</span>' : ''; }
+  function checkSvg(cls) { return '<svg class="ic ' + (cls || '') + '"><use href="#i-check"/></svg>'; }
+  function voiceSpeakers(ch) {
+    const cands = (ch.speaking || []).filter((id) => (ch.members || []).indexOf(id) >= 0);
+    const set = new Set();
+    if (ch.quiet || !cands.length) return set;
+    set.add(cands[speakerSlot % cands.length]);
+    if (cands.length > 1) set.add(cands[(speakerSlot + 1) % cands.length]);
+    return set;
+  }
+  function isSoundOpen(cp, ch) {
+    if (!(ch.soundboard || []).length) return false;
+    if (state.soundOpen[ch.id] !== undefined) return state.soundOpen[ch.id];
+    return cp.id === 'azit' && ch.id === 'v_lounge';
+  }
+  function hasUnread(cp) {
+    return cp.categories.some((cat) => cat.channels.some((ch) => ch.unread));
+  }
+
+  /* ---------------- toast ---------------- */
+  function toast(msg) {
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = msg;
+    toastRoot.appendChild(el);
+    while (toastRoot.children.length > 2) toastRoot.removeChild(toastRoot.firstChild);
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('show')));
+    setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 260); }, 2400);
+  }
+  function previewToast(text) {
+    const t = String(text || '');
+    toast(t.indexOf('미리보기') === 0 ? t : '미리보기: ' + t);
+  }
+
+  /* ---------------- clipboard ---------------- */
+  function copyText(text, okMsg) {
+    const fallback = () => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+        document.body.appendChild(ta); ta.select();
+        document.execCommand('copy'); ta.remove();
+        toast(okMsg);
+      } catch (e) { toast('복사가 안 되면 직접 입력해 주세요: ' + text); }
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(() => toast(okMsg), fallback);
+    } else fallback();
+  }
+
+  /* ---------------- render: top tabs / rail ---------------- */
+  function renderTabs() {
+    tbTabs.innerHTML = CONCEPTS.map((cp) => (
+      '<button class="tb-tab' + (cp.id === state.concept ? ' on' : '') + '" type="button" role="tab" aria-selected="' + (cp.id === state.concept) + '" data-action="concept" data-id="' + cp.id + '">' +
+      '<span class="tb-dot" style="background:' + cp.accent + '"></span>' +
+      '<span class="t-full">' + esc(cp.tab) + '</span><span class="t-short">' + esc(cp.tabShort) + '</span>' +
+      '</button>'
+    )).join('');
+  }
+  function renderRail() {
+    const items = CONCEPTS.map((cp) => (
+      '<div class="rail-item' + (cp.id === state.concept ? ' on' : '') + (!cp.id || cp.id !== state.concept && hasUnread(cp) ? ' unread' : '') + '">' +
+      '<button class="rail-icon" type="button" style="background:' + cp.iconBg + '" data-action="concept" data-id="' + cp.id + '" aria-label="' + esc(cp.tab) + ' 서버로 전환">' +
+      '<svg class="ic"><use href="#g-' + cp.icon + '"/></svg></button>' +
+      '<span class="rail-pill"></span>' +
+      '<div class="rail-tip">' + esc(cp.tab) + '<small>' + esc(cp.serverName) + ' · ' + esc(cp.serverSub) + '</small></div>' +
+      '</div>'
+    )).join('');
+    rail.innerHTML =
+      '<div class="rail-item">' +
+      '<button class="rail-icon home" type="button" data-action="home" aria-label="쇼룸 안내"><svg class="ic"><use href="#i-grid"/></svg></button>' +
+      '<span class="rail-pill"></span><div class="rail-tip">디코 세팅 공방<small>이용별 쇼룸 · 4가지 컨셉</small></div></div>' +
+      '<div class="rail-div"></div>' + items +
+      '<div class="rail-div"></div>' +
+      '<div class="rail-item"><button class="rail-add" type="button" data-action="rail-add" aria-label="서버 추가"><svg class="ic"><use href="#i-plus"/></svg></button>' +
+      '<div class="rail-tip">함께 둘 서버 추가하기</div></div>';
+    mobileRail.innerHTML =
+      '<button class="mrail-icon mrail-dm" type="button" data-action="home" aria-label="디코 세팅 공방"><svg class="ic"><use href="#i-chat"/></svg></button>' +
+      '<span class="mrail-div"></span>' +
+      CONCEPTS.map((cp) => (
+        '<button class="mrail-icon mrail-srv' + (cp.id === state.concept ? ' on' : '') + (cp.id !== state.concept && hasUnread(cp) ? ' unread' : '') + '" type="button" style="background:' + cp.iconBg + '" data-action="concept" data-id="' + cp.id + '" aria-label="' + esc(cp.tab) + ' 서버로 전환"><svg class="ic"><use href="#g-' + cp.icon + '"/></svg></button>'
+      )).join('') +
+      '<span class="mrail-div"></span>' +
+      '<button class="mrail-icon mrail-add" type="button" data-action="rail-add" aria-label="서버 추가"><svg class="ic"><use href="#i-plus"/></svg></button>';
+  }
+
+  /* ---------------- render: sidebar ---------------- */
+  const VC_TIMES = ['2:01:05', '0:47:12', '1:12:39', '3:08:51', '0:24:07'];
+  function vcTimer(ch) {
+    if (ch.vcTimer) return ch.vcTimer;
+    let h = 0;
+    for (let i = 0; i < ch.id.length; i++) h = (h * 31 + ch.id.charCodeAt(i)) % 997;
+    return VC_TIMES[h % VC_TIMES.length];
+  }
+  function renderSidebar() {
+    const cp = currentConcept();
+    sbServer.innerHTML = '<span class="sb-server-name">' + esc(cp.serverName) + '</span><svg class="ic"><use href="#i-chev-right"/></svg>';
+    const curCh = currentChannel(cp);
+    const collapsed = state.collapsed[cp.id] || (state.collapsed[cp.id] = new Set());
+
+    channelList.innerHTML = cp.categories.map((cat) => {
+      const closed = collapsed.has(cat.id);
+      const hasLock = cat.channels.some((c) => c.locked);
+      const rows = cat.channels.map((ch) => {
+        const active = curCh.id === ch.id;
+        const isVoice = ch.type === 'voice';
+        const liveVoice = isVoice && (ch.members || []).length > 0;
+        const cls = 'ch-row' + (active ? ' on' : '') + (!active && ch.unread ? ' unread' : '') + (liveVoice ? ' voice-live' : '');
+        const icon = isVoice ? 'i-volume' : 'i-hash';
+        const lockIc = ch.locked ? '<svg class="ch-ic ch-lock" style="width:14px;height:14px;margin-left:2px"><use href="#i-lock"/></svg>' : '';
+        let html = '<button class="' + cls + '" type="button" data-action="channel" data-id="' + ch.id + '"' + (active ? ' aria-current="true"' : '') + '>' +
+          '<svg class="ch-ic"><use href="#' + icon + '"/></svg>' +
+          '<span class="ch-name">' + esc(ch.name) + '</span>' + lockIc +
+          (liveVoice ? '<span class="ch-timer">' + vcTimer(ch) + '</span>' : '') +
+          (ch.mentions ? '<span class="ch-badge-mention">' + ch.mentions + '</span>' : '') +
+          '</button>';
+        if (isVoice && (ch.members || []).length) {
+          const sp = voiceSpeakers(ch);
+          const mids = ch.members;
+          let liveId = null;
+          for (const mid of mids) { if ((ch.speaking || []).indexOf(mid) >= 0) { liveId = mid; break; } }
+          if (!liveId) liveId = mids[0];
+          const muteId = mids.length > 1 ? mids[mids.length - 1] : null;
+          html += '<div class="vc-members">' + mids.map((mid) => {
+            const m = getMember(cp, mid);
+            return '<button class="vc-member' + (sp.has(mid) ? ' speaking' : '') + '" type="button" data-speaking-ch="' + ch.id + '" data-speaking-mid="' + mid + '" data-action="vc-member">' +
+              avHTML(m, 24) + '<span class="vc-name">' + esc(m.name) + '</span>' +
+              (mid === liveId && mids.length > 1 ? '<span class="vc-live">라이브</span>' : '') +
+              (mid === muteId && mid !== liveId ? '<svg class="ic vc-mute" aria-label="마이크 꺼짐"><use href="#i-mic-off"/></svg>' : '') +
+              '</button>';
+          }).join('') + '</div>';
+        }
+        return html;
+      }).join('');
+      return '<div class="cat' + (closed ? ' closed' : '') + '">' +
+        '<button class="cat-btn" type="button" data-action="cat" data-id="' + cat.id + '" aria-expanded="' + (!closed) + '">' +
+        '<svg class="ic"><use href="#i-chev-down"/></svg><span class="cat-name">' + esc(cat.name) + '</span>' +
+        (hasLock ? '<span class="cat-lock"><svg class="ic"><use href="#i-lock"/></svg></span>' : '') +
+        '</button>' +
+        '<div class="cat-ch"' + (closed ? ' style="display:none"' : '') + '>' + rows + '</div></div>';
+    }).join('');
+  }
+
+  function renderUserPanel() {
+    const muted = state.voiceMuted, deaf = state.voiceDeaf;
+    sbUser.innerHTML = avHTML(ME, 32, { dot: false }) +
+      '<div class="sb-me"><div class="sb-me-name">' + esc(ME.name) + '</div><div class="sb-me-sub">데모 미리보기</div></div>' +
+      '<button class="sb-user-btn' + (muted ? ' off' : '') + '" type="button" data-action="mic" aria-label="마이크 ' + (muted ? '음소거 해제' : '음소거') + '" title="마이크"><svg class="ic"><use href="#i-' + (muted ? 'mic-off' : 'mic') + '"/></svg></button>' +
+      '<button class="sb-user-btn' + (deaf ? ' off' : '') + '" type="button" data-action="deafen" aria-label="헤드셋 ' + (deaf ? '해제' : '소리 끄기') + '" title="헤드셋"><svg class="ic"><use href="#i-' + (deaf ? 'headset-off' : 'headset') + '"/></svg></button>' +
+      '<button class="sb-user-btn" type="button" data-action="settings" aria-label="사용자 설정" title="사용자 설정"><svg class="ic"><use href="#i-settings"/></svg></button>';
+  }
+
+  /* ---------------- render: header ---------------- */
+  function membersVisible() {
+    return isMobile() ? state.membersOpen : !state.membersClosed;
+  }
+  function renderHeader() {
+    const cp = currentConcept();
+    const ch = currentChannel(cp);
+    const isVoice = ch.type === 'voice';
+    const icon = isVoice ? 'i-volume' : 'i-hash';
+    const badge = ch.badge ? '<span class="hd-badge' + (ch.locked ? ' lock' : '') + '">' + esc(ch.badge) + '</span>' : '';
+    const online = cp.members.filter((m) => m.status !== 'offline').length;
+    chatHeader.innerHTML =
+      '<button class="hd-icon hd-menu" type="button" data-action="menu" aria-label="채널 목록 열기"><svg class="ic"><use href="#i-back"/></svg></button>' +
+      '<svg class="ic hd-hash"><use href="#' + icon + '"/></svg>' +
+      '<div class="hd-main"><div class="hd-top"><span class="hd-name">' + esc(ch.name) + '</span><svg class="ic hd-chev"><use href="#i-chev-right"/></svg></div>' +
+      '<div class="hd-sub"><span class="hd-on" aria-hidden="true"></span>' + online + '명 온라인</div></div>' + badge +
+      '<div class="hd-spacer"></div>' +
+      '<button class="hd-icon hd-d" type="button" data-action="toast" data-toast="스레드 목록이 열립니다" aria-label="스레드"><svg class="ic"><use href="#i-thread"/></svg></button>' +
+      '<button class="hd-icon hd-d" type="button" data-action="toast" data-toast="알림 설정이 열립니다" aria-label="알림"><svg class="ic"><use href="#i-bell"/></svg></button>' +
+      '<button class="hd-icon hd-d" type="button" data-action="toast" data-toast="고정 메시지 목록이 열립니다" aria-label="고정 메시지"><svg class="ic"><use href="#i-pin"/></svg></button>' +
+      '<div class="hd-search hd-d" data-action="toast" data-toast="검색은 데모에서 지원하지 않아요" role="button" tabindex="0"><svg class="ic"><use href="#i-search"/></svg><span>검색</span></div>' +
+      '<div class="hd-div hd-d"></div>' +
+      '<button class="hd-icon hd-ms" type="button" data-action="toast" data-toast="검색은 데모에서 지원하지 않아요" aria-label="검색"><svg class="ic"><use href="#i-search"/></svg></button>' +
+      '<button class="hd-icon hd-members' + (membersVisible() ? ' active' : '') + '" type="button" data-action="members" aria-label="멤버 목록 ' + (membersVisible() ? '숨기기' : '보기') + '" aria-pressed="' + membersVisible() + '"><svg class="ic"><use href="#i-members"/></svg></button>' +
+      '<button class="hd-icon hd-d" type="button" data-action="toast" data-toast="받은 편지함이 열립니다" aria-label="받은 편지함"><svg class="ic"><use href="#i-inbox"/></svg></button>' +
+      '<button class="hd-icon hd-d" type="button" data-action="toast" data-toast="도움말이 열립니다" aria-label="도움말"><svg class="ic"><use href="#i-help"/></svg></button>';
+    const phShort = $('compPhShort');
+    if (phShort) phShort.textContent = '#' + ch.name + '에 메시지 보내기';
+  }
+
+  /* ---------------- render: members ---------------- */
+  function renderMembers() {
+    const cp = currentConcept();
+    let html = '';
+    cp.roles.forEach((role) => {
+      const list = cp.members.filter((m) => m.role === role.id);
+      if (!list.length) return;
+      html += '<div class="mf-head">' + esc(role.name) + ' <b>— ' + list.length + '</b></div>';
+      html += list.map((m) => (
+        '<div class="mf-row">' + avHTML(m, 32, { dot: true }) +
+        '<div class="mf-info"><div class="mf-name" style="color:' + role.color + '">' + esc(m.name) + botBadge(m) + '</div>' +
+        (m.statusText ? '<div class="mf-status">' + esc(m.statusText) + '</div>' : '') +
+        '</div></div>'
+      )).join('');
+    });
+    if (cp.offlineCount > 0) {
+      html += '<div class="mf-offline">오프라인 — ' + cp.offlineCount + '</div>';
+    }
+    membersEl.innerHTML = html;
+  }
+
+  /* ---------------- render: chat ---------------- */
+  function introBlock(cp, ch) {
+    const isForum = ch.type === 'forum';
+    const locked = ch.locked;
+    const ic = locked ? 'i-lock' : (isForum ? 'i-thread' : 'i-hash');
+    return '<div class="ch-intro">' +
+      '<div class="ch-intro-ic' + (locked ? ' lock' : '') + '"><svg class="ic"><use href="#' + ic + '"/></svg></div>' +
+      '<h2>' + esc(ch.name) + '</h2>' +
+      '<p>' + esc(ch.topic || '') + '</p>' +
+      '<div class="ch-intro-meta">채널을 만들었어요 · ' + esc(ch.created || '2026. 12. 21.') + '</div>' +
+      (locked ? '<div class="ch-intro-perm"><svg class="ic"><use href="#i-lock"/></svg>' + esc(ch.permText || '운영진 전용 · 운영진과 클랜마스터만 볼 수 있어요') + '</div>' : '') +
+      '</div>';
+  }
+
+  function renderTextChannel(cp, ch) {
+    let html = '';
+    if (ch.locked) {
+      html += '<div class="chat-banner"><svg class="ic"><use href="#i-lock"/></svg>' + esc(ch.banner || '운영진 전용 채널입니다 — 운영진 · 클랜마스터만 볼 수 있어요.') + '</div>';
+    }
+    html += introBlock(cp, ch);
+    if (ch.messages && ch.messages.length) {
+      let prevKey = null;
+      const list = ch.messages;
+      html += list.map((m, i) => {
+        let d = demoDate(cp, m.t);
+        // 메시지가 여러 개인 채널은 첫 메시지를 전날로 두어 날짜 구분선이 바뀌는 모습을 보여 줌 (가상 데모)
+        if (i === 0 && list.length >= 3) d = shiftDay(d, -1);
+        const key = dayKey(d);
+        let sep = '';
+        if (key !== prevKey) { sep = '<div class="date-sep"><span>' + fmtDayLabel(d) + '</span></div>'; prevKey = key; }
+        return sep + renderMessage(cp, ch, m, i, d);
+      }).join('');
+    } else {
+      html += '<div class="msg-sys">아직 메시지가 없어요. 첫 메시지를 남겨 보세요.</div>';
+    }
+    return html;
+  }
+
+  function reactionChips(msgKey, reactions) {
+    if (!reactions || !reactions.length) return '';
+    return '<div class="reactions">' + reactions.map((r, i) => {
+      const key = msgKey + ':' + i;
+      const me = !!state.reactions[key];
+      return '<button class="react' + (me ? ' me' : '') + '" type="button" data-action="react" data-key="' + key + '" aria-pressed="' + me + '" aria-label="' + esc(r.e) + ' 반응">' +
+        '<span>' + r.e + '</span><b>' + (r.n + (me ? 1 : 0)) + '</b></button>';
+    }).join('') + '</div>';
+  }
+
+  function renderMessage(cp, ch, m, idx, when) {
+    const msgKey = ch.id + '-' + idx;
+    if (m.system) {
+      return '<div class="msg-sys"><svg class="ic"><use href="#i-pin"/></svg><span>' + esc(m.c) + '</span></div>';
+    }
+    const a = getMember(cp, m.a);
+    const color = memberColor(cp, a);
+    const compact = !!m.compact;
+    let html = '<div class="msg' + (compact ? ' compact' : '') + '" data-msg="' + msgKey + '">';
+    html += '<div class="msg-av">' + avHTML(a, 40) + '</div><div class="msg-body">';
+    if (m.reply) {
+      const rp = getMember(cp, m.reply.to);
+      html += '<div class="msg-reply"><span class="reply-hook"></span>' + avHTML(rp, 16) +
+        '<span class="rp-name">@' + esc(rp.name) + '</span><span class="rp-snip">' + esc(m.reply.snippet) + '</span></div>';
+    }
+    if (!compact) {
+      html += '<div class="msg-head"><span class="mh-name" style="color:' + color + '">' + esc(a.name) + '</span>' + botBadge(a) +
+        '<span class="mh-time">' + esc(when ? fmtStamp(when) : stampFromText(cp, m.t)) + '</span></div>';
+    }
+    if (m.c) html += '<div class="msg-text">' + md(m.c) + '</div>';
+    if (m.embed) html += renderEmbed(cp, m.embed, msgKey);
+    if (m.attach && m.attach.length) html += renderAttachments(m.attach);
+    if (m.components && m.components.length) html += renderComponents(msgKey, m.components);
+    html += reactionChips(msgKey, m.reactions);
+    html += '</div></div>';
+    return html;
+  }
+
+  function renderAttachments(list) {
+    return '<div class="att-wrap">' + list.map((a) => {
+      if (a.kind === 'img') {
+        return '<img class="att-img" src="' + a.src + '" alt="' + esc(a.name || '사진') + '" loading="lazy" data-action="toast" data-toast="미리보기: 이미지가 크게 열립니다">';
+      }
+      if (a.kind === 'video') {
+        return '<div class="att-video" data-action="toast" data-toast="미리보기: \'' + esc(a.name) + '\' 동영상이 재생됩니다">' +
+          '<img src="' + a.src + '" alt="" loading="lazy"><span class="vplay"><svg class="ic"><use href="#i-play"/></svg></span>' +
+          '<span class="vname">' + esc(a.name || '동영상.mp4') + '</span><span class="vdur">' + esc(a.dur || '') + '</span></div>';
+      }
+      if (a.kind === 'file') {
+        const ext = (a.ext || 'file').toLowerCase();
+        return '<div class="att-file" data-action="toast" data-toast="미리보기: \'' + esc(a.name) + '\' 파일을 내려받습니다">' +
+          '<span class="file-ic ' + esc(ext) + '">' + esc(ext.toUpperCase()) + '</span>' +
+          '<span class="file-meta"><span class="file-name">' + esc(a.name) + '</span><span class="file-size" style="display:block">' + esc(a.size || '') + '</span></span>' +
+          '<span class="file-dl"><svg class="ic"><use href="#i-download"/></svg></span></div>';
+      }
+      return '';
+    }).join('') + '</div>';
+  }
+
+  function renderComponents(msgKey, comps) {
+    return '<div class="components">' + comps.map((row) => {
+      if (row.type !== 'buttons') return '';
+      return '<div class="btn-row">' + row.buttons.map((b) => btnHTML(msgKey, b)).join('') + '</div>';
+    }).join('') + '</div>';
+  }
+  function btnHTML(msgKey, b) {
+    const action = b.action || 'toast';
+    let label = b.label, style = b.style || 'secondary', disabled = false;
+    if (action === 'party-join' && state.partyJoined) { label = '✔ 참여 완료'; style = 'secondary'; disabled = true; }
+    if (action === 'attend' && state.attend) { label = '✅ 출석 완료!'; style = 'success'; disabled = true; }
+    if (action === 'music') {
+      if (b.cmd === 'toggle') { label = state.music.playing ? '⏸ 일시정지' : '▶ 재생'; style = 'primary'; }
+      if (b.cmd === 'shuffle' && state.music.shuffle) style = 'success';
+      if (b.cmd === 'loop' && state.music.loop) style = 'success';
+    }
+    const attrs = ['type="button"', 'class="btn ' + style + (action === 'tv' ? ' tvb' : '') + '"', 'data-action="' + action + '"'];
+    if (b.toast) attrs.push('data-toast="' + esc(b.toast) + '"');
+    if (b.cmd) attrs.push('data-cmd="' + b.cmd + '"');
+    if (disabled) attrs.push('disabled');
+    return '<button ' + attrs.join(' ') + '>' + esc(label) + '</button>';
+  }
+
+  /* ---------------- embeds ---------------- */
+  function embedAuthorHTML(au) {
+    if (!au) return '';
+    let av = '';
+    if (au.icon) av = '<span class="emb-author-icon">' + au.icon + '</span>';
+    else if (au.tone !== undefined) av = avHTML({ name: au.name, tone: au.tone, initial: au.initial || au.name.slice(0, 1) }, 20);
+    return '<div class="emb-author">' + av + '<span>' + esc(au.name) + '</span>' + (au.bot ? '<span class="mh-bot">봇</span>' : '') + '</div>';
+  }
+  function fieldValue(f) {
+    if (f.id === 'party-count') return state.partyJoined ? '8 / 10명' : '7 / 10명';
+    if (f.id === 'attend-count') return state.attend ? '11 / 14명' : '10 / 14명';
+    return f.value;
+  }
+  function embedShell(e, bodyHTML, opts) {
+    opts = opts || {};
+    const footer = opts.footerText || (e.footer ? e.footer.text : '');
+    return '<div class="embed' + (opts.wide ? ' wide' : '') + '" style="--ec:' + (e.color || '#5865f2') + '">' +
+      '<div class="embed-main">' + bodyHTML +
+      (e.image ? '<img class="emb-img" src="' + e.image + '" alt="" loading="lazy">' : '') +
+      (footer ? '<div class="emb-footer">' + esc(footer) + '</div>' : '') +
+      '</div>' + (e.thumb ? '<img class="emb-thumb" src="' + e.thumb + '" alt="">' : '') + '</div>';
+  }
+  function renderEmbed(cp, e, msgKey) {
+    if (e.kind === 'poll') return pollEmbed(e);
+    if (e.kind === 'roles') return rolesEmbed(e);
+    if (e.kind === 'music') return musicEmbed(e);
+    let html = embedAuthorHTML(e.author);
+    if (e.title) html += '<div class="emb-title">' + md(e.title) + '</div>';
+    if (e.desc) html += '<div class="emb-desc">' + md(e.desc) + '</div>';
+    if (e.fields && e.fields.length) {
+      html += '<div class="emb-fields">' + e.fields.map((f) => (
+        '<div class="field' + (f.inline ? ' inline' : '') + '"><div class="field-name">' + md(f.name) + '</div><div class="field-val">' + md(fieldValue(f)) + '</div></div>'
+      )).join('') + '</div>';
+    }
+    return embedShell(e, html);
+  }
+
+  function pollEmbed(e) {
+    let total = 0;
+    const votes = e.options.map((o, i) => { const v = o.votes + (state.pollMe === i ? 1 : 0); total += v; return v; });
+    let html = embedAuthorHTML(e.author) + '<div class="emb-title">' + md(e.title) + '</div>' + (e.desc ? '<div class="emb-desc">' + md(e.desc) + '</div>' : '');
+    html += '<div class="poll">' + e.options.map((o, i) => {
+      const pct = total ? Math.round(votes[i] / total * 100) : 0;
+      const me = state.pollMe === i;
+      return '<button class="poll-opt' + (me ? ' me' : '') + '" type="button" data-action="poll" data-i="' + i + '" aria-pressed="' + me + '">' +
+        '<span class="poll-fill" style="width:' + pct + '%"></span>' +
+        '<span class="poll-lbl">' + (me ? checkSvg('pcheck') : '') + esc(o.label) + '</span>' +
+        '<span class="poll-cnt">' + votes[i] + '표 · ' + pct + '%</span></button>';
+    }).join('') + '</div>';
+    const foot = '투표봇 · 12월 28일 밤 12시 마감 · ' + total + '명 참여 중' + (state.pollMe !== null ? ' · 내 선택: ' + e.options[state.pollMe].label : '');
+    return embedShell(e, html, { footerText: foot });
+  }
+
+  function rolesEmbed(e) {
+    const cp = currentConcept();
+    const sel = state.roleSel[cp.id] || (state.roleSel[cp.id] = new Set());
+    const parts = [];
+    e.groups.forEach((g) => {
+      const names = g.options.filter((o) => sel.has(g.key + ':' + o.id)).map((o) => o.emoji + ' ' + o.label);
+      if (names.length) parts.push(g.label.replace(/^\S+\s/, '') + ': ' + names.join(', '));
+    });
+    let html = embedAuthorHTML(e.author) + '<div class="emb-title">' + md(e.title) + '</div>' + (e.desc ? '<div class="emb-desc">' + md(e.desc) + '</div>' : '');
+    html += '<div class="role-groups">' + e.groups.map((g) => (
+      '<div class="role-group"><div class="role-label">' + esc(g.label) + '</div><div class="role-row">' +
+      g.options.map((o) => {
+        const key = g.key + ':' + o.id;
+        const on = sel.has(key);
+        return '<button class="role-btn' + (on ? ' sel' : '') + '" type="button" data-action="role" data-group="' + g.key + '" data-opt="' + o.id + '" aria-pressed="' + on + '">' +
+          (on ? checkSvg('rcheck') : '') + '<span>' + o.emoji + ' ' + esc(o.label) + '</span></button>';
+      }).join('') + '</div></div>'
+    )).join('') + '</div>';
+    html += '<div class="role-summary"><b>내 역할</b> — ' + (parts.length ? esc(parts.join(' · ')) : '아직 고른 역할이 없어요. 버튼을 눌러 보세요!') + '</div>';
+    return embedShell(e, html, { wide: true });
+  }
+
+  function musicEmbed(e) {
+    const m = state.music, tr = e.track;
+    const pct = Math.min(100, (m.pos / tr.dur) * 100).toFixed(2);
+    let html = embedAuthorHTML(e.author) + '<div class="emb-title">' + md(e.title) + '</div>';
+    html += '<div class="music-track"><div class="music-title">' + esc(tr.title) + '</div><div class="music-artist">' + esc(tr.artist) + '</div></div>';
+    html += '<div class="music-bar"><span class="music-time" id="musicCur">' + fmtTime(m.pos) + '</span>' +
+      '<div class="music-rail"><div class="music-fill" id="musicFill" style="width:' + pct + '%"></div></div>' +
+      '<span class="music-time end">' + fmtTime(tr.dur) + '</span></div>';
+    html += '<div class="emb-fields">' +
+      '<div class="field inline"><div class="field-name">요청자</div><div class="field-val">' + esc(e.requester) + '</div></div>' +
+      '<div class="field inline"><div class="field-name">대기열</div><div class="field-val">' + esc(e.queue) + '</div></div>' +
+      '<div class="field inline"><div class="field-name">상태</div><div class="field-val">' + (state.music.playing ? '▶ 재생 중' : '⏸ 일시정지됨') + '</div></div>' +
+      '<div class="field inline"><div class="field-name">반복 · 셔플</div><div class="field-val">' + (state.music.loop ? '🔁 반복' : '반복 꺼짐') + ' · ' + (state.music.shuffle ? '🔀 셔플' : '순서대로') + '</div></div>' +
+      '</div>';
+    return embedShell(e, html, { wide: true });
+  }
+
+  /* ---------------- forum ---------------- */
+  const TAG_COLORS = { '질문': 'blue', '해결됨': 'green', '정보': 'gray', '추천': 'amber', '사진': 'pink', '공지': 'red', '놀거리': 'purple' };
+  function tagHTML(tag, prefix) {
+    const c = TAG_COLORS[tag] || 'gray';
+    return '<span class="tag tag-' + c + '">' + (prefix || '') + esc(tag) + '</span>';
+  }
+  function postTags(post) {
+    const solved = post.tags.indexOf('해결됨') >= 0 || !!state.solved[post.id];
+    return post.tags.map((t) => (t === '질문' && solved ? '해결됨' : t));
+  }
+  function renderForum(cp, ch) {
+    const postId = state.forumPost[cp.id];
+    if (postId) {
+      const post = (ch.posts || []).find((p) => p.id === postId);
+      if (post) { chatScroll.innerHTML = renderPost(cp, ch, post); return; }
+    }
+    const cards = (ch.posts || []).map((p) => {
+      const m = getMember(cp, p.author);
+      const rx = p.reactions && p.reactions.length ? p.reactions[0] : null;
+      return '<button class="forum-card" type="button" data-action="forum-post" data-id="' + p.id + '">' +
+        '<div class="fc-top">' + avHTML(m, 16) + '<span class="fc-author" style="color:' + memberColor(cp, m) + '">' + esc(m.name) + '</span><span>·</span><span>' + esc(stampFromText(cp, p.t)) + '</span></div>' +
+        '<div class="fc-title">' + esc(p.title) + '</div>' +
+        '<div class="fc-snip">' + esc(p.snippet) + '</div>' +
+        '<div class="fc-bottom">' + postTags(p).map((t) => tagHTML(t)).join('') + '<span class="fc-grow"></span>' +
+        (rx ? '<span class="fc-stat react">' + rx.e + ' ' + rx.n + '</span>' : '') +
+        '<span class="fc-stat"><svg class="ic"><use href="#i-thread"/></svg>답글 ' + p.replies.length + '</span></div>' +
+        '</button>';
+    }).join('');
+    chatScroll.innerHTML = introBlock(cp, ch) +
+      '<div class="forum-head"><button class="forum-tab on" type="button">최신</button>' +
+      '<button class="forum-tab" type="button" data-action="toast" data-toast="인기순 정렬 (데모)">인기</button>' +
+      '<button class="forum-new" type="button" data-action="toast" data-toast="새 글 작성창이 열립니다"><svg class="ic"><use href="#i-plus"/></svg>새 글</button></div>' +
+      '<div class="forum-list">' + cards + '</div>';
+  }
+  function renderPost(cp, ch, post) {
+    const m = getMember(cp, post.author);
+    const solved = post.tags.indexOf('해결됨') >= 0 || !!state.solved[post.id];
+    const isQ = post.tags.indexOf('질문') >= 0;
+    const tags = postTags(post).map((t) => tagHTML(t)).join('');
+    const key = 'post-' + post.id;
+    let html = '<div class="forum-detail">' +
+      '<button class="fd-back" type="button" data-action="forum-back"><svg class="ic"><use href="#i-back"/></svg>' + esc(ch.name) + '</button>' +
+      '<div class="fd-article"><div class="fd-tags">' + tags + '</div>' +
+      '<div class="fd-title">' + esc(post.title) + '</div>' +
+      '<div class="fd-meta">' + avHTML(m, 24) + '<span class="fd-author" style="color:' + memberColor(cp, m) + '">' + esc(m.name) + '</span><span>·</span><span>' + esc(stampFromText(cp, post.t)) + '</span></div>' +
+      '<div class="fd-body">' + post.body.map((b) => '<p>' + md(b) + '</p>').join('') +
+      (post.img ? '<img class="fd-img" src="' + post.img + '" alt="" loading="lazy">' : '') + '</div>' +
+      reactionChips(key, post.reactions) +
+      '</div>' +
+      '<div class="fd-replies-head"><div class="fd-replies-title">답글 ' + post.replies.length + '개</div>' +
+      (isQ ? (solved ? '<span class="fd-solvebtn done">✓ 해결됨</span>' : '<button class="fd-solvebtn success" type="button" data-action="forum-solve" data-id="' + post.id + '">✅ 해결됨으로 표시</button>') : '') +
+      '</div>' +
+      post.replies.map((r) => {
+        const rm = getMember(cp, r.a);
+        return '<div class="fd-reply">' + avHTML(rm, 32) + '<div class="fd-reply-body"><div class="fd-reply-head"><span class="fd-reply-name" style="color:' + memberColor(cp, rm) + '">' + esc(rm.name) + '</span><span class="fd-reply-time">' + esc(stampFromText(cp, r.t)) + '</span></div><div class="fd-reply-text">' + md(r.c) + '</div></div></div>';
+      }).join('') +
+      '</div>';
+    return html;
+  }
+
+  /* ---------------- voice stage ---------------- */
+  const DEFAULT_SOUNDS = ['두둥탁', '짜잔', '박수', '우와', '에헴', '띠링'];
+  function renderVoice(cp, ch) {
+    const list = (ch.members || []).map((id) => getMember(cp, id));
+    const sp = voiceSpeakers(ch);
+    const limit = ch.limit ? '정원 ' + ch.limit + '명' : '자유 입원';
+    let html = '<div class="vs-center"><div class="vs-head"><div class="vs-title">🔊 ' + esc(ch.name) + '</div>' +
+      '<div class="vs-sub">' + list.length + '명 접속 중 · ' + esc(limit) + ' · ' + esc(ch.topic || '') + '</div></div>';
+    if (!list.length) {
+      html += '<div class="vs-tiles"><div class="vs-note" style="margin-top:20px">아직 아무도 없어요. 들어가면 첫 번째로 연결됩니다 (데모).</div></div>';
+    } else {
+      html += '<div class="vs-tiles">' + ch.members.map((id) => {
+        const m = getMember(cp, id);
+        const t = TONES[(m.tone || 0) % TONES.length];
+        return '<div class="vs-tile' + (sp.has(id) ? ' speaking' : '') + '" data-speaking-ch="' + ch.id + '" data-speaking-mid="' + id + '">' +
+          '<div class="vs-avatar" style="--t1:' + t[0] + ';--t2:' + t[1] + '">' +
+          (m.photo ? '<img class="av-img" src="' + esc(m.photo) + '" alt="">' : '<svg class="clyde" aria-hidden="true"><use href="#i-clyde"/></svg>') +
+          (ch.screen === id ? '<span class="vs-screen-tag">화면 공유</span>' : '') +
+          (m.isMe ? '<span class="vs-screen-tag" style="background:#5865f2;top:auto;bottom:-2px;right:-6px">나</span>' : '') +
+          '</div>' +
+          '<div class="vs-name">' + (m.isMe ? '<svg class="ic crown"><use href="#i-crown"/></svg>' : '') +
+          '<span>' + esc(m.name) + '</span>' + (ch.quiet ? '<svg class="ic"><use href="#i-mic-off"/></svg>' : '') + '</div></div>';
+      }).join('') + '</div>';
+    }
+    html += '</div>';
+    const screenIc = '<svg class="ic" style="width:14px;height:14px;vertical-align:-2px"><use href="#i-screen"/></svg>';
+    let note = '상단 버튼을 눌러 마이크 · 헤드셋 · 화면 공유 · 사운드보드를 체험해 보세요 (데모)';
+    if (ch.quiet) note = '🤫 마이크를 끄고 조용히 함께 공부하는 방이에요 — 말소리 없이 같이 집중해요';
+    else if (state.screenShare) note = screenIc + ' 내 화면을 공유하고 있어요 (미리보기)';
+    else if (ch.screen) note = screenIc + ' ' + esc(getMember(cp, ch.screen).name) + ' 님이 화면을 공유 중이에요';
+    html += '<div class="vs-note">' + note + '</div>';
+    html += '<div class="vs-ctrl">' +
+      '<button class="vs-btn' + (state.voiceMuted ? ' off' : '') + '" type="button" data-action="vmic" aria-label="마이크" title="마이크"><svg class="ic"><use href="#i-' + (state.voiceMuted ? 'mic-off' : 'mic') + '"/></svg></button>' +
+      '<button class="vs-btn' + (state.voiceDeaf ? ' off' : '') + '" type="button" data-action="vdeaf" aria-label="헤드셋" title="헤드셋"><svg class="ic"><use href="#i-' + (state.voiceDeaf ? 'headset-off' : 'headset') + '"/></svg></button>' +
+      '<button class="vs-btn' + (state.screenShare ? ' active' : '') + '" type="button" data-action="vscreen" aria-label="화면 공유" title="화면 공유"><svg class="ic"><use href="#i-screen"/></svg></button>' +
+      '<button class="vs-btn' + (isSoundOpen(cp, ch) ? ' active' : '') + '" type="button" data-action="vsound" aria-label="사운드보드" title="사운드보드"><svg class="ic"><use href="#i-sound"/></svg></button>' +
+      '<button class="vs-btn leave" type="button" data-action="vleave"><svg class="ic"><use href="#i-hangup"/></svg>나가기</button>' +
+      '</div>';
+    if (isSoundOpen(cp, ch)) {
+      const sounds = (ch.soundboard && ch.soundboard.length) ? ch.soundboard : DEFAULT_SOUNDS;
+      html += '<div class="vs-sound"><div class="vs-sound-head"><svg class="ic"><use href="#i-sound"/></svg>사운드보드' +
+        '<button class="x" type="button" data-action="vsound" aria-label="사운드보드 닫기"><svg class="ic" style="width:14px;height:14px"><use href="#i-close"/></svg></button></div>' +
+        '<div class="vs-sound-grid">' + sounds.map((s) => '<button class="snd" type="button" data-action="sound" data-name="' + esc(s) + '">' + esc(s) + '</button>').join('') + '</div></div>';
+    }
+    voiceStage.innerHTML = html;
+  }
+
+  function applySpeaking() {
+    const cp = currentConcept();
+    document.querySelectorAll('[data-speaking-ch]').forEach((el) => {
+      const ch = findChannel(cp, el.dataset.speakingCh);
+      if (!ch) return;
+      el.classList.toggle('speaking', voiceSpeakers(ch).has(el.dataset.speakingMid));
+    });
+  }
+
+  function renderChat(opts) {
+    opts = opts || {};
+    const cp = currentConcept();
+    const ch = currentChannel(cp);
+    const prevTop = chatScroll.scrollTop;
+    const prevVoice = voiceStage.scrollTop;
+    const isVoice = ch.type === 'voice';
+    if (isVoice) {
+      chatScroll.classList.add('hidden');
+      voiceStage.classList.remove('hidden');
+      renderVoice(cp, ch);
+      voiceStage.scrollTop = opts.top ? 0 : (opts.bottom ? voiceStage.scrollHeight : prevVoice);
+    } else {
+      voiceStage.classList.add('hidden');
+      chatScroll.classList.remove('hidden');
+      if (ch.type === 'forum') renderForum(cp, ch);
+      else chatScroll.innerHTML = renderTextChannel(cp, ch);
+      chatScroll.scrollTop = opts.top ? 0 : (opts.bottom ? chatScroll.scrollHeight : prevTop);
+    }
+    applySpeaking();
+  }
+
+  /* ---------------- modal ---------------- */
+  function structureHTML(cp) {
+    const s = cp.structure;
+    return '<div class="modal-ov" data-ov="1">' +
+      '<div class="str-card" role="dialog" aria-modal="true" aria-label="' + esc(cp.tab) + ' 핵심 구조">' +
+      '<div class="str-head"><div class="str-head-top">' +
+      '<div class="rail-icon" style="background:' + cp.iconBg + '"><svg class="ic"><use href="#g-' + cp.icon + '"/></svg></div>' +
+      '<div><div class="str-title">' + esc(cp.tab) + '</div><div class="str-sub">' + esc(cp.serverName) + ' · 이 컨셉 핵심 구조</div></div>' +
+      '</div><button class="str-close" type="button" data-action="close-modal" aria-label="닫기"><svg class="ic"><use href="#i-close"/></svg></button></div>' +
+      '<div class="str-body">' +
+      '<div class="str-facts">' +
+      '<div class="str-fact"><span>적합한 인원</span><b>' + esc(s.size) + '</b></div>' +
+      '<div class="str-fact"><span>이용 키워드</span><b>' + esc(s.keyword) + '</b></div>' +
+      '<div class="str-fact"><span>채널 구성</span><b>' + esc(s.channels) + '</b></div>' +
+      '</div>' +
+      '<div class="str-sec"><h3>역할 단계 <em>위에서부터 권한이 달라요</em></h3><div class="str-roles">' +
+      s.roles.map((r) => '<div class="str-role" style="--rc:' + r.color + '"><span class="str-role-dot"></span><div style="min-width:0"><div class="str-role-n">' + esc(r.name) + '</div><div class="str-role-d">' + esc(r.desc) + '</div></div></div>').join('') +
+      '</div></div>' +
+      '<div class="str-sec"><h3>공개 / 비공개 구조</h3><div class="str-zones">' +
+      s.zones.map((z) => '<div class="str-zone' + (z.tone === 'lock' ? ' lock' : '') + '"><span class="zi">' + z.icon + '</span><div><div class="zl">' + esc(z.label) + '</div><div class="zd">' + esc(z.desc) + '</div></div></div>').join('') +
+      '</div></div>' +
+      '<div class="str-sec"><h3>추천 봇</h3><div class="str-bots">' +
+      s.bots.map((b) => '<div class="str-bot"><span class="str-bot-ic" style="background:' + b.color + '">' + esc(b.name.slice(0, 1)) + '</span><div style="min-width:0"><div class="str-bot-n">' + esc(b.name) + '</div><div class="str-bot-d">' + esc(b.desc) + '</div></div></div>').join('') +
+      '</div></div>' +
+      '<div class="str-sec"><h3>핵심 포인트</h3><ul class="str-points">' +
+      s.points.map((p) => '<li><svg class="ic"><use href="#i-check"/></svg><span>' + esc(p) + '</span></li>').join('') +
+      '</ul></div>' +
+      '</div>' +
+      '<div class="str-foot">' +
+      '<div class="str-hint">복붙할 필요 없이 <b>컨셉 이름만</b> 말씀해 주세요 (예: 클랜방 / 아지트방) — 카톡에 <b>' + esc(cp.tab) + '</b> 라고 보내시면 바로 시작돼요.</div>' +
+      '<div class="str-cta-row">' +
+      '<button class="str-copy" type="button" data-action="copy-concept"><svg class="ic"><use href="#i-copy"/></svg>컨셉 이름 복사</button>' +
+      '<a class="str-cta" href="' + KAKAO + '" target="_blank" rel="noopener"><svg class="ic"><use href="#i-chat"/></svg>이 구조 그대로 맞춤 제작 문의하기 (카톡 1:1)</a>' +
+      '</div></div>' +
+      '</div></div>';
+  }
+
+  function ticketHTML() {
+    return '<div class="modal-ov" data-ov="1">' +
+      '<div class="tk-modal" role="dialog" aria-modal="true" aria-label="티켓 만들기">' +
+      '<div class="tk-head"><div class="tk-title">🎫 티켓 만들기</div><div class="tk-sub">문의 내용을 적으면 운영진만 볼 수 있는 비공개 채널이 만들어져요.</div></div>' +
+      '<button class="tk-close" type="button" data-action="close-modal" aria-label="닫기"><svg class="ic"><use href="#i-close"/></svg></button>' +
+      '<div class="tk-body">' +
+      '<div class="tk-field"><label class="tk-label" for="tkSubject">제목<i>*</i></label><input class="tk-input" id="tkSubject" type="text" maxlength="60" placeholder="예: 역할이 안 바뀌어요" autocomplete="off"></div>' +
+      '<div class="tk-field"><label class="tk-label" for="tkBody">내용<i>*</i></label><textarea class="tk-area" id="tkBody" maxlength="400" placeholder="어떤 문제인지 자세히 적어 주세요."></textarea></div>' +
+      '</div>' +
+      '<div class="tk-foot"><button class="btn secondary" type="button" data-action="close-modal">취소</button><button class="btn primary" type="button" data-action="ticket-submit">제출</button></div>' +
+      '</div></div>';
+  }
+
+  function renderModal() {
+    if (!state.modal) { modalRoot.classList.remove('open'); modalRoot.innerHTML = ''; return; }
+    if (state.modal === 'structure') modalRoot.innerHTML = structureHTML(currentConcept());
+    else if (state.modal === 'ticket') modalRoot.innerHTML = ticketHTML();
+    modalRoot.classList.add('open');
+    if (state.modal === 'ticket') {
+      const inp = $('tkSubject');
+      if (inp) setTimeout(() => inp.focus(), 30);
+    }
+  }
+  function closeModal() {
+    if (!state.modal) return;
+    state.modal = null;
+    renderModal();
+  }
+
+  /* ---------------- 진입 안내 모달 ---------------- */
+  function setBackgroundInert(on) {
+    [appEl, kakaoFab].forEach((el) => {
+      if (!el) return;
+      if (on) el.setAttribute('inert', ''); else el.removeAttribute('inert');
+    });
+    document.body.classList.toggle('notice-open', on);
+  }
+  function closeNotice() {
+    if (!noticeRoot || !noticeRoot.classList.contains('open')) return;
+    noticeRoot.classList.remove('open');
+    setBackgroundInert(false);
+  }
+
+  /* ---------------- drawers ---------------- */
+  function applyDrawer() {
+    client.classList.toggle('menu-open', state.menuOpen);
+    client.classList.toggle('members-open', state.membersOpen);
+    client.classList.toggle('members-closed', state.membersClosed);
+  }
+  function closeDrawers() {
+    state.menuOpen = false; state.membersOpen = false;
+    applyDrawer();
+  }
+
+  /* ---------------- full render ---------------- */
+  function renderAll(opts) {
+    ensureChannel(currentConcept());
+    applyDrawer();
+    renderTabs();
+    renderRail();
+    renderSidebar();
+    renderUserPanel();
+    renderHeader();
+    renderMembers();
+    renderChat(opts || { top: true });
+  }
+  function refreshChat(keep) {
+    const st = chatScroll.scrollTop, vs = voiceStage.scrollTop;
+    renderHeader();
+    if (keep === false) { renderChat({ top: true }); return; }
+    renderChat({});
+    chatScroll.scrollTop = st;
+    voiceStage.scrollTop = vs;
+  }
+
+  /* ---------------- actions ---------------- */
+  function switchConcept(id) {
+    if (!byId[id]) return;
+    if (state.concept === id) { closeDrawers(); return; }
+    state.concept = id;
+    state.voiceMuted = false; state.voiceDeaf = false; state.screenShare = false;
+    ensureChannel(currentConcept());
+    closeDrawers();
+    renderAll({ top: true });
+  }
+
+  function selectChannel(id) {
+    const cp = currentConcept();
+    const ch = findChannel(cp, id);
+    if (!ch) return;
+    state.channel[cp.id] = id;
+    state.forumPost[cp.id] = null;
+    state.screenShare = false;
+    closeDrawers();
+    renderSidebar();
+    renderHeader();
+    renderChat({ top: ch.type === 'voice' ? false : true });
+    if (ch.type === 'voice') voiceStage.scrollTop = 0;
+  }
+
+  function toggleCat(catId) {
+    const cp = currentConcept();
+    const set = state.collapsed[cp.id] || (state.collapsed[cp.id] = new Set());
+    if (set.has(catId)) set.delete(catId); else set.add(catId);
+    renderSidebar();
+  }
+
+  function handlePersonalRoom(cp, creatorCh) {
+    // TempVoice: creator 채널 입장 → 내 전용 방 생성
+    const cat = cp.categories.find((c) => c.channels.indexOf(creatorCh) >= 0);
+    let room = cat.channels.find((c) => c.personal);
+    if (!room) {
+      room = {
+        id: 'v_myroom', type: 'voice', personal: true, name: '쇼룸의 방',
+        badge: '🔒 내 방', topic: 'TempVoice로 만든 개인 음성방 · 아무도 없으면 자동 삭제',
+        limit: null, members: ['me'], speaking: [], owner: 'me', created: '오늘',
+        soundboard: ['두둥탁', '짜잔', '박수', '우와', '에헴', '띠링']
+      };
+      cat.channels.push(room);
+      toast('미리보기: TempVoice가 \'쇼룸의 방\'을 만들었어요');
+    } else {
+      toast('미리보기: 내 방 \'쇼룸의 방\'으로 입장합니다');
+    }
+    selectChannel(room.id);
+  }
+
+  function submitTicket() {
+    const subjEl = $('tkSubject'), bodyEl = $('tkBody');
+    const subject = (subjEl && subjEl.value || '').trim();
+    const body = (bodyEl && bodyEl.value || '').trim();
+    if (!subject) { toast('제목을 입력해 주세요'); if (subjEl) subjEl.focus(); return; }
+    if (!body) { toast('문의 내용을 입력해 주세요'); if (bodyEl) bodyEl.focus(); return; }
+    const cp = byId.party;
+    const support = cp.categories.find((c) => c.id === 'support');
+    let ch = support.channels.find((c) => c.id === 'ticket-created');
+    if (ch) {
+      state.modal = null; renderModal();
+      state.concept = 'party';
+      selectChannel(ch.id);
+      toast('이미 열린 티켓이 있어요 — 그 채널로 이동했어요');
+      return;
+    }
+    ch = {
+      id: 'ticket-created', type: 'text', name: '🎫ㅣ티켓-0412', badge: '🔒 비공개 티켓', locked: true, created: '오늘',
+      topic: '비공개 문의 티켓 — 문의자와 운영진만 볼 수 있어요',
+      banner: '비공개 티켓 채널입니다 — 문의자와 운영진만 볼 수 있어요.',
+      permText: '비공개 티켓 · 문의자와 운영진만 볼 수 있어요',
+      messages: [
+        {
+          a: 'bot_ticket', t: '방금',
+          embed: {
+            color: '#57f287', author: { name: '티켓봇', bot: true, tone: 5, initial: '티' },
+            title: '✅ 티켓이 열렸어요',
+            desc: '**' + subject + '**\n' + body,
+            fields: [
+              { name: '문의자', value: '쇼룸 체험 중', inline: true },
+              { name: '접수', value: '오늘 오후 9:12', inline: true },
+              { name: '담당', value: '라임 (모더레이터)', inline: true }
+            ],
+            footer: { text: '티켓봇 · 해결되면 아래 버튼으로 닫아 주세요' }
+          },
+          components: [{ type: 'buttons', buttons: [{ label: '🔒 티켓 닫기', style: 'danger', toast: '티켓을 닫는 중입니다' }] }]
+        },
+        { a: 'lime', t: '방금', c: '확인했습니다! 조금만 기다려 주세요 :)' },
+        { a: 'zero', t: '방금', c: '어떤 역할이 안 바뀌셨는지 말씀해 주시면 바로 반영해 드릴게요.' }
+      ]
+    };
+    support.channels.push(ch);
+    state.ticket = { subject, body };
+    state.modal = null;
+    renderModal();
+    state.concept = 'party';
+    state.channel.party = ch.id;
+    state.chapterReset = true;
+    closeDrawers();
+    renderAll({ top: true });
+    const sc = chatScroll;
+    sc.scrollTop = sc.scrollHeight;
+    toast('미리보기: 티켓 채널이 만들어졌어요');
+  }
+
+  document.addEventListener('click', (ev) => {
+    const el = ev.target.closest('[data-action]');
+    if (!el) return;
+    const action = el.dataset.action;
+    const cp = currentConcept();
+
+    if (action === 'notice-confirm') { closeNotice(); return; }
+    if (action === 'concept') { switchConcept(el.dataset.id); return; }
+    if (action === 'channel') {
+      const ch = findChannel(cp, el.dataset.id);
+      if (!ch) return;
+      if (ch.creator) { handlePersonalRoom(cp, ch); return; }
+      selectChannel(ch.id);
+      return;
+    }
+    if (action === 'cat') { toggleCat(el.dataset.id); return; }
+    if (action === 'menu') {
+      state.menuOpen = !state.menuOpen;
+      if (state.menuOpen) state.membersOpen = false;
+      applyDrawer();
+      return;
+    }
+    if (action === 'members') {
+      if (isMobile()) {
+        state.membersOpen = !state.membersOpen;
+        if (state.membersOpen) state.menuOpen = false;
+      } else {
+        state.membersClosed = !state.membersClosed;
+      }
+      applyDrawer();
+      renderHeader();
+      return;
+    }
+    if (action === 'scrim') { closeDrawers(); return; }
+    if (action === 'structure') { state.modal = 'structure'; renderModal(); return; }
+    if (action === 'close-modal') { closeModal(); return; }
+    if (action === 'copy-concept') {
+      const txt = cp.tab + ' 컨셉으로 문의드려요';
+      copyText(txt, '\'' + cp.structure.keyword + '\' 컨셉 문구가 복사됐어요 — 카톡에 붙여 넣어 주세요');
+      return;
+    }
+    if (action === 'toast' || action === 'tv') { previewToast(el.dataset.toast); return; }
+
+    if (action === 'role') {
+      const sel = state.roleSel[cp.id] || (state.roleSel[cp.id] = new Set());
+      const key = el.dataset.group + ':' + el.dataset.opt;
+      if (sel.has(key)) sel.delete(key); else sel.add(key);
+      refreshChat();
+      return;
+    }
+    if (action === 'poll') {
+      const i = parseInt(el.dataset.i, 10);
+      if (state.pollMe === i) { state.pollMe = null; toast('투표를 취소했어요 (데모)'); }
+      else { state.pollMe = i; toast('투표 완료! (데모) — 다시 누르면 바꿀 수 있어요'); }
+      refreshChat();
+      return;
+    }
+    if (action === 'party-join') {
+      if (state.partyJoined) return;
+      state.partyJoined = true;
+      refreshChat();
+      toast('참여 완료! 인원이 8 / 10명으로 바뀌었어요 (데모)');
+      return;
+    }
+    if (action === 'attend') {
+      if (state.attend) return;
+      state.attend = true;
+      refreshChat();
+      toast('출석 완료! 오늘 11번째 · 연속 4일 (데모)');
+      return;
+    }
+    if (action === 'music') {
+      const cmd = el.dataset.cmd;
+      if (cmd === 'toggle') { state.music.playing = !state.music.playing; toast(state.music.playing ? '미리보기: 노래를 다시 재생합니다' : '미리보기: 노래를 일시정지했습니다'); refreshChat(); }
+      else if (cmd === 'shuffle') { state.music.shuffle = !state.music.shuffle; toast(state.music.shuffle ? '미리보기: 셔플 켜짐' : '미리보기: 셔플 꺼짐'); refreshChat(); }
+      else if (cmd === 'loop') { state.music.loop = !state.music.loop; toast(state.music.loop ? '미리보기: 한 곡 반복 켜짐' : '미리보기: 반복 꺼짐'); refreshChat(); }
+      else if (cmd === 'next') { state.music.pos = 0; toast('미리보기: 다음 곡 \'여행\'으로 넘어갑니다'); refreshChat(); }
+      else if (cmd === 'prev') { state.music.pos = 0; toast('미리보기: 이전 곡으로 돌아갑니다'); refreshChat(); }
+      return;
+    }
+    if (action === 'react') {
+      const key = el.dataset.key;
+      if (state.reactions[key]) delete state.reactions[key]; else state.reactions[key] = true;
+      refreshChat();
+      return;
+    }
+    if (action === 'ticket-open') { state.modal = 'ticket'; renderModal(); return; }
+    if (action === 'ticket-submit') { submitTicket(); return; }
+    if (action === 'forum-post') {
+      state.forumPost[cp.id] = el.dataset.id;
+      renderChat({ top: true });
+      return;
+    }
+    if (action === 'forum-back') {
+      state.forumPost[cp.id] = null;
+      renderChat({ top: false });
+      return;
+    }
+    if (action === 'forum-solve') {
+      state.solved[el.dataset.id] = true;
+      refreshChat();
+      toast('해결됨으로 표시했어요 — 태그가 \'질문\'에서 \'해결됨\'으로 바뀝니다 (데모)');
+      return;
+    }
+
+    if (action === 'mic') {
+      state.voiceMuted = !state.voiceMuted;
+      renderUserPanel();
+      toast(state.voiceMuted ? '마이크가 음소거되었습니다 (데모)' : '마이크가 켜졌습니다 (데모)');
+      const ch = currentChannel(cp);
+      if (ch.type === 'voice') refreshChat();
+      return;
+    }
+    if (action === 'deafen') {
+      state.voiceDeaf = !state.voiceDeaf;
+      if (state.voiceDeaf) state.voiceMuted = true;
+      renderUserPanel();
+      toast(state.voiceDeaf ? '헤드셋 소리를 껐습니다 (데모)' : '헤드셋 소리를 켰습니다 (데모)');
+      const ch = currentChannel(cp);
+      if (ch.type === 'voice') refreshChat();
+      return;
+    }
+    if (action === 'vmic') {
+      state.voiceMuted = !state.voiceMuted;
+      renderUserPanel(); refreshChat();
+      toast(state.voiceMuted ? '마이크가 음소거되었습니다 (데모)' : '마이크가 켜졌습니다 (데모)');
+      return;
+    }
+    if (action === 'vdeaf') {
+      state.voiceDeaf = !state.voiceDeaf;
+      if (state.voiceDeaf) state.voiceMuted = true;
+      renderUserPanel(); refreshChat();
+      toast(state.voiceDeaf ? '헤드셋 소리를 껐습니다 (데모)' : '헤드셋 소리를 켰습니다 (데모)');
+      return;
+    }
+    if (action === 'vscreen') {
+      state.screenShare = !state.screenShare;
+      refreshChat();
+      toast(state.screenShare ? '미리보기: 화면 공유를 시작했습니다' : '미리보기: 화면 공유를 중지했습니다');
+      return;
+    }
+    if (action === 'vsound') {
+      const ch = currentChannel(cp);
+      const now = isSoundOpen(cp, ch);
+      if (!ch.soundboard) ch.soundboard = DEFAULT_SOUNDS.slice();
+      state.soundOpen[ch.id] = !now;
+      refreshChat();
+      return;
+    }
+    if (action === 'sound') {
+      const name = el.dataset.name;
+      el.classList.add('hit');
+      setTimeout(() => el.classList.remove('hit'), 260);
+      toast('미리보기: 사운드보드 \'' + name + '\' 재생');
+      return;
+    }
+    if (action === 'vleave') {
+      const first = cp.categories[0].channels.find((c) => c.type === 'text') || cp.categories[0].channels[0];
+      state.screenShare = false;
+      state.channel[cp.id] = first.id;
+      closeDrawers();
+      renderSidebar(); renderHeader(); renderChat({ top: true });
+      toast('음성방에서 나왔어요 (데모)');
+      return;
+    }
+    if (action === 'vc-member') {
+      const ch = findChannel(cp, el.dataset.speakingCh);
+      if (ch) selectChannel(ch.id);
+      return;
+    }
+    if (action === 'attach') { toast('미리보기: 파일 첨부 창이 열립니다'); return; }
+    if (action === 'settings') { toast('미리보기: 사용자 설정 창이 열립니다'); return; }
+    if (action === 'rail-add') { toast('미리보기: 새 서버 만들기 창이 열립니다'); return; }
+    if (action === 'home') { toast('왼쪽 서버 아이콘에서 4가지 컨셉을 바꿔 볼 수 있어요'); return; }
+  });
+
+  modalRoot.addEventListener('click', (ev) => {
+    if (ev.target && ev.target.dataset && ev.target.dataset.ov === '1') closeModal();
+  });
+
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') { closeModal(); closeDrawers(); }
+    if ((ev.key === 'Enter' || ev.key === ' ') && ev.target && ev.target.dataset && ev.target.dataset.action === 'toast') {
+      ev.preventDefault(); ev.target.click();
+    }
+  });
+
+  /* ---------------- timers ---------------- */
+  setInterval(() => {
+    if (!state.music.playing) return;
+    state.music.pos = (state.music.pos + 1) % MUSIC_DUR;
+    const fill = document.getElementById('musicFill');
+    const cur = document.getElementById('musicCur');
+    if (fill && cur) {
+      fill.style.width = ((state.music.pos / MUSIC_DUR) * 100).toFixed(2) + '%';
+      cur.textContent = fmtTime(state.music.pos);
+    }
+  }, 1000);
+
+  setInterval(() => {
+    speakerSlot++;
+    applySpeaking();
+  }, 2600);
+
+  /* ---------------- init ---------------- */
+  /* 일부 멤버만 Unsplash 사진 아바타 사용 (나머지는 Discord 기본 Clyde 아바타) */
+  const AV_PHOTOS = {
+    clan: { hanwol: 'assets/img/cat.jpg', baekho: 'assets/img/sunset.jpg', choco: 'assets/img/coffee.jpg', seori: 'assets/img/night.jpg' },
+    azit: { haru: 'assets/img/cat.jpg', tokki: 'assets/img/books.jpg', happy: 'assets/img/coffee.jpg' },
+    party: { juni: 'assets/img/gaming.jpg', mochi: 'assets/img/arcade.jpg', soda: 'assets/img/night.jpg' },
+    study: { doyun: 'assets/img/desk.jpg', seoyeon: 'assets/img/laptop.jpg', yujin: 'assets/img/books.jpg' }
+  };
+  CONCEPTS.forEach((cp) => {
+    cp.memberIndex = {};
+    cp.members.forEach((m) => { cp.memberIndex[m.id] = m; });
+    const ph = AV_PHOTOS[cp.id] || {};
+    Object.keys(ph).forEach((id) => { if (cp.memberIndex[id]) cp.memberIndex[id].photo = ph[id]; });
+    cp.roleIndex = {};
+    cp.roles.forEach((r) => { cp.roleIndex[r.id] = r; });
+    ensureChannel(cp);
+    state.collapsed[cp.id] = new Set();
+  });
+  state.concept = CONCEPTS[0].id;
+  renderAll({ top: true });
+  if (noticeRoot) {
+    noticeRoot.classList.add('open');
+    setBackgroundInert(true);
+    const card = noticeRoot.querySelector('.notice-card');
+    if (card) setTimeout(() => card.focus({ preventScroll: true }), 50);
+  }
+})();

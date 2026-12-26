@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>디코 세팅 공방 — 디스코드 서버 세팅 쇼룸</title>
+<meta name="description" content="클랜·아지트·파티·스터디 — 이용별 디스코드 서버 세팅을 실제 화면처럼 만져 보는 쇼룸">
+<meta name="theme-color" content="#1e1f22">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true">
+  <symbol id="i-hash" viewBox="0 0 24 24"><path d="M9.6 4 7.7 20M16.4 4l-1.9 16M4.6 9h15.2M4.2 15h15.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11.6 4.2 7.4 7.8H3.8v8.4h3.6l4.2 3.6V4.2Z" fill="currentColor"/><path d="M15.2 9.2a4.2 4.2 0 0 1 0 5.6M17.9 6.4a8.1 8.1 0 0 1 0 11.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.4" width="14" height="9.8" rx="2.2" fill="currentColor"/><path d="M8.2 10.4V8.2a3.8 3.8 0 0 1 7.6 0v2.2" fill="none" stroke="currentColor" stroke-width="2.1"/></symbol>
+  <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-members" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.7" fill="currentColor"/><path d="M2.4 19.6c0-3.4 3-5.6 6.6-5.6s6.6 2.2 6.6 5.6v.5H2.4z" fill="currentColor"/><circle cx="17.2" cy="9.2" r="2.7" fill="currentColor" opacity=".82"/><path d="M16 14.3c3 .2 5.6 1.9 5.6 4.8v.9h-3.9c0-2.2-.6-4.2-1.7-5.7z" fill="currentColor" opacity=".82"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.2 15.2 4.8 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M12 3.4a5.6 5.6 0 0 0-5.6 5.6v3.9L4.8 15.6h14.4L17.6 12.9V9A5.6 5.6 0 0 0 12 3.4Z" fill="currentColor"/><path d="M9.7 18a2.4 2.4 0 0 0 4.6 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M8.6 3.8h6.8l-1.2 5.6 3 2.8v1.6h-4.7V20l-.5 1-.5-1v-6.2H6.8v-1.6l3-2.8-1.2-5.6Z" fill="currentColor"/></symbol>
+  <symbol id="i-thread" viewBox="0 0 24 24"><path d="M4 5.2h16v11.2H10.4L5.8 20v-3.6H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 9.2h8M8 12.4h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3.4 13.4 6 4.8h12l2.6 8.6V19H3.4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M3.4 13.4h5.1l1 2.1h5l1-2.1h5.1" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.4 9.6a2.7 2.7 0 1 1 3.9 2.4c-.9.5-1.3 1-1.3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17.1" r="1.25" fill="currentColor"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2.8" width="6" height="11.2" rx="3" fill="currentColor"/><path d="M5.4 11.2a6.6 6.6 0 0 0 13.2 0M12 17.6v3.2M8.6 20.8h6.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-mic-off" viewBox="0 0 24 24"><rect x="9" y="2.8" width="6" height="11.2" rx="3" fill="currentColor"/><path d="M5.4 11.2a6.6 6.6 0 0 0 13.2 0M12 17.6v3.2M8.6 20.8h6.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 4 20 20" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></symbol>
+  <symbol id="i-headset" viewBox="0 0 24 24"><path d="M4.4 14.2V12a7.6 7.6 0 0 1 15.2 0v2.2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3" y="13" width="4.2" height="7.2" rx="1.9" fill="currentColor"/><rect x="16.8" y="13" width="4.2" height="7.2" rx="1.9" fill="currentColor"/></symbol>
+  <symbol id="i-headset-off" viewBox="0 0 24 24"><path d="M4.4 14.2V12a7.6 7.6 0 0 1 15.2 0v2.2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3" y="13" width="4.2" height="7.2" rx="1.9" fill="currentColor"/><rect x="16.8" y="13" width="4.2" height="7.2" rx="1.9" fill="currentColor"/><path d="M4 4 20 20" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.6v2.6M12 18.8v2.6M21.4 12h-2.6M5.2 12H2.6M18.7 5.3l-1.9 1.9M7.2 16.8l-1.9 1.9M18.7 18.7l-1.9-1.9M7.2 7.2 5.3 5.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.4v13.2L19 12z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.4" y="5" width="4.2" height="14" rx="1" fill="currentColor"/><rect x="13.4" y="5" width="4.2" height="14" rx="1" fill="currentColor"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v10M7.5 10.5 12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M14 3v5h5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M12 3.3c-5.2 0-9.3 3.2-9.3 7.4 0 2.4 1.4 4.5 3.5 5.9l-.7 3.2c-.1.5.4.8.9.6l3.6-2c.6.1 1.3.2 2 .2 5.2 0 9.3-3.4 9.3-7.7S17.2 3.3 12 3.3Z" fill="currentColor"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 24 24"><rect x="3" y="4.4" width="18" height="12.2" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 20h8M12 16.6V20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 13.2V8.2M9.6 10.5 12 8.1l2.4 2.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-hangup" viewBox="0 0 24 24"><path d="M3 15.2c5.6-4.6 12.4-4.6 18 0l-2.3 2.4-3.2-1.9v-2.1a12.6 12.6 0 0 0-7 0v2.1l-3.2 1.9z" fill="currentColor"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="7.5" r="1.35" fill="currentColor"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.8" fill="currentColor"/><rect x="13" y="4" width="7" height="7" rx="1.8" fill="currentColor" opacity=".62"/><rect x="4" y="13" width="7" height="7" rx="1.8" fill="currentColor" opacity=".62"/><rect x="13" y="13" width="7" height="7" rx="1.8" fill="currentColor"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4.5v15M16 8v8M20 10.5v3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M4 4h8l8 8-8 8-8-8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="8.6" cy="8.6" r="1.3" fill="currentColor"/></symbol>
+  <symbol id="i-crown" viewBox="0 0 24 24"><path d="M4 18h16l1.5-10-5 4L12 5 7.5 12l-5-4z" fill="currentColor"/></symbol>
+  <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.5 8.5-2 5-5 2 2-5z" fill="currentColor"/></symbol>
+  <!-- Discord Clyde(게임패드) 실루엣 · 기본 아바타 -->
+  <symbol id="i-clyde" viewBox="0 0 24 24"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.028C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.873-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .078-.011c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.01c.12.099.246.198.373.292a.077.077 0 0 1-.007.128 12.3 12.3 0 0 1-1.873.891.077.077 0 0 0-.04.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.029 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.06.06 0 0 0-.031-.029ZM8.02 15.331c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418Zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418Z" fill="currentColor"/></symbol>
+  <symbol id="i-invite" viewBox="0 0 24 24"><circle cx="9.4" cy="8" r="3.6" fill="currentColor"/><path d="M2.5 19.4c0-3.3 3-5.5 6.9-5.5s6.9 2.2 6.9 5.5v.4H2.5z" fill="currentColor"/><path d="M19 7v6M16 10h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.4" y="5" width="17.2" height="15.4" rx="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.4 9.6h17.2M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3.4" y="9" width="17.2" height="11.6" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.6 9h18.8v3.2H2.6zM12 12.2v8.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8.8C10.4 5.6 8.6 4.6 7.4 5.4c-1.2.8-.3 2.6 2.2 3.4M12 8.8c1.6-3.2 3.4-4.2 4.6-3.4 1.2.8.3 2.6-2.2 3.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-emoji" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.7" cy="10" r="1.25" fill="currentColor"/><circle cx="15.3" cy="10" r="1.25" fill="currentColor"/><path d="M7.8 14.2a4.6 4.6 0 0 0 8.4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <!-- 서버 아이콘 글리프 -->
+  <symbol id="g-shield" viewBox="0 0 24 24"><path d="M12 2.6 4.4 5.7v5.6c0 4.8 3.2 8.1 7.6 9.9 4.4-1.8 7.6-5.1 7.6-9.9V5.7z" fill="rgba(255,255,255,.14)" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/><path d="M13.6 6.4a6.3 6.3 0 0 1-3.4 9.7 5.4 5.4 0 0 1-1.5-3.6c0-3.4 2.6-5.6 4.9-6.1Z" fill="#fff"/></symbol>
+  <symbol id="g-house" viewBox="0 0 24 24"><circle cx="18.4" cy="5.6" r="2.1" fill="#fff"/><path d="M3.8 11.6 12 4.4l8.2 7.2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.4 10.2V19.4h11.2v-9.2" fill="rgba(255,255,255,.16)" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/><rect x="10.1" y="13.2" width="3.8" height="6.2" rx=".6" fill="#fff"/></symbol>
+  <symbol id="g-gamepad" viewBox="0 0 24 24"><path d="M7.2 7.4h9.6a4.6 4.6 0 0 1 4.4 5.9l-1 3.4a2.5 2.5 0 0 1-4.4.8l-1.3-1.5H9.5l-1.3 1.5a2.5 2.5 0 0 1-4.4-.8l-1-3.4a4.6 4.6 0 0 1 4.4-5.9Z" fill="rgba(255,255,255,.15)" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 10v3.4M6.3 11.7h3.4" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/><circle cx="15.6" cy="10.8" r="1.15" fill="#fff"/><circle cx="17.9" cy="13" r="1.15" fill="#fff"/></symbol>
+  <symbol id="g-book" viewBox="0 0 24 24"><path d="M12 6.6C10 5.2 7 5 4.4 5.6v12c2.6-.5 5.6-.3 7.6 1 2-1.3 5-1.5 7.6-1v-12C17 5 14 5.2 12 6.6Z" fill="rgba(255,255,255,.15)" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 6.6v12M7 8.8c1.1-.1 2.2 0 3.1.4M7 11.4c1.1-.1 2.2 0 3.1.4M14 9.2c.9-.4 2-.5 3.1-.4M14 11.8c.9-.4 2-.5 3.1-.4" fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/></symbol>
+</svg>
+
+<div id="app">
+  <header class="topbar">
+    <div class="tb-brand">
+      <span class="tb-logo"><svg class="ic"><use href="#i-grid"/></svg></span>
+      <span class="tb-name">디코 세팅 공방</span>
+      <span class="tb-sep"></span>
+      <span class="tb-sub">디스코드 서버 세팅 쇼룸</span>
+    </div>
+    <nav class="tb-tabs" id="tbTabs" role="tablist" aria-label="이용별 컨셉"></nav>
+    <div class="tb-actions">
+      <button class="tb-btn tb-structure" id="structureBtn" type="button" data-action="structure" aria-label="이 컨셉 핵심 구조 보기" title="이 컨셉 핵심 구조">
+        <svg class="ic"><use href="#i-info"/></svg><span class="tb-btn-label">이 컨셉 핵심 구조</span>
+      </button>
+      <a class="tb-kakao" href="https://open.kakao.com/o/sPpOXS2i" target="_blank" rel="noopener" data-kakao="top">
+        <svg class="ic"><use href="#i-chat"/></svg><span class="k-long">카톡으로 문의</span><span class="k-short">카톡</span>
+      </a>
+    </div>
+  </header>
+
+  <div class="client" id="client">
+    <div class="scrim" id="scrim" data-action="scrim"></div>
+
+    <nav class="rail" id="rail" aria-label="서버 목록"></nav>
+
+    <aside class="sidebar" id="sidebar" aria-label="채널 목록">
+      <div class="sb-mobile-rail" id="mobileRail" aria-label="서버 목록"></div>
+      <div class="sb-col">
+        <div class="sb-server" id="sbServer"></div>
+        <div class="sb-search-row">
+          <button class="sb-search-pill" type="button" data-action="toast" data-toast="채널 검색은 데모에서 지원하지 않아요"><svg class="ic"><use href="#i-search"/></svg><span>검색하기</span></button>
+          <button class="sb-sq" type="button" data-action="toast" data-toast="미리보기: 친구 초대 링크가 복사됩니다" aria-label="친구 추가"><svg class="ic"><use href="#i-invite"/></svg></button>
+          <button class="sb-sq" type="button" data-action="toast" data-toast="미리보기: 이벤트 일정 창이 열립니다" aria-label="이벤트"><svg class="ic"><use href="#i-calendar"/></svg></button>
+        </div>
+        <div class="sb-channels" id="channelList"></div>
+        <div class="sb-user" id="sbUser"></div>
+      </div>
+    </aside>
+
+    <main class="main" id="main">
+      <header class="chat-header" id="chatHeader"></header>
+      <div class="chat-scroll" id="chatScroll"></div>
+      <div class="voice-stage" id="voiceStage" hidden></div>
+      <div class="composer" id="composer">
+        <button class="comp-plus" type="button" data-action="attach" aria-label="첨부">
+          <svg class="ic"><use href="#i-plus"/></svg>
+        </button>
+        <div class="comp-box">
+          <span class="comp-ph">
+            <span class="ph-long">데모 미리보기 화면입니다 — 이 컨셉으로 만들고 싶으신가요?</span>
+            <span class="ph-short" id="compPhShort">데모 미리보기 화면입니다</span>
+          </span>
+          <a class="comp-cta" href="https://open.kakao.com/o/sPpOXS2i" target="_blank" rel="noopener" data-kakao="composer">이 컨셉으로 카톡 문의 →</a>
+          <button class="comp-ic comp-gift" type="button" data-action="toast" data-toast="미리보기: 선물하기 창이 열립니다" aria-label="선물"><svg class="ic"><use href="#i-gift"/></svg></button>
+          <button class="comp-ic comp-emoji" type="button" data-action="toast" data-toast="미리보기: 이모지 선택창이 열립니다" aria-label="이모지"><svg class="ic"><use href="#i-emoji"/></svg></button>
+          <button class="comp-ic comp-mic" type="button" data-action="toast" data-toast="미리보기: 음성 메시지 녹음을 시작합니다" aria-label="음성 메시지"><svg class="ic"><use href="#i-mic"/></svg></button>
+        </div>
+      </div>
+    </main>
+
+    <aside class="members" id="members" aria-label="멤버 목록"></aside>
+  </div>
+</div>
+
+<a class="kakao-fab" href="https://open.kakao.com/o/sPpOXS2i" target="_blank" rel="noopener" aria-label="카톡 문의 — 카카오톡 1:1 문의 열기" data-kakao="fab">
+  <span class="fab-tip">카톡 문의</span>
+  <span class="fab-circle"><svg class="ic"><use href="#i-chat"/></svg></span>
+</a>
+
+<div class="modal-root" id="modalRoot"></div>
+
+<!-- 진입 안내 모달 — 확인합니다를 누르기 전까지 쇼룸 조작 불가 (배경 클릭·ESC로 닫히지 않음) -->
+<div class="notice-root open" id="noticeRoot">
+  <div class="notice-card" role="alertdialog" aria-modal="true" aria-labelledby="noticeTitle" aria-describedby="noticeDesc" tabindex="-1">
+    <div class="notice-body">
+      <div class="notice-ic" aria-hidden="true"><svg class="ic"><use href="#i-info"/></svg></div>
+      <h2 class="notice-title" id="noticeTitle">안내</h2>
+      <p class="notice-main">예시입니다. 실제와 다를 수 있습니다.</p>
+      <p class="notice-sub" id="noticeDesc">이용 목적별 구성을 체험할 수 있는 데모 화면이며, 실제 제작 시 원하시는 방향에 맞춰 조정됩니다.</p>
+    </div>
+    <div class="notice-foot">
+      <button class="notice-btn" id="noticeBtn" type="button" data-action="notice-confirm">확인합니다</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-root" id="toastRoot" aria-live="polite"></div>
+
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
