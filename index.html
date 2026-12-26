@@ -6,7 +6,7 @@
 <title>디코 세팅 공방 — 디스코드 서버 세팅 쇼룸</title>
 <meta name="description" content="클랜·아지트·파티·스터디 — 이용별 디스코드 서버 세팅을 실제 화면처럼 만져 보는 쇼룸">
 <meta name="theme-color" content="#1e1f22">
-<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/style.css?v=3">
 </head>
 <body>
 
@@ -73,8 +73,8 @@
       <button class="tb-btn tb-ba" id="baBtn" type="button" data-action="toggle-before" aria-pressed="false" aria-label="세팅 전·후 비교 화면 전환" title="세팅 전·후 비교">
         <span class="ba-sw" aria-hidden="true"><i></i></span><span class="ba-label">전/후 비교</span>
       </button>
-      <button class="tb-btn tb-price" id="priceBtn" type="button" data-action="open-price" aria-label="가격과 작업 범위 안내 보기" title="가격 · 작업 범위 안내">
-        <svg class="ic"><use href="#i-tag"/></svg><span class="tb-btn-label">가격·안내</span><span class="tb-price-short">가격</span>
+      <button class="tb-btn tb-price" id="priceBtn" type="button" data-action="open-price" aria-label="맞춤 견적 만들어보기 — 가격과 작업 범위 안내" title="만들어보기! · 가격 안내">
+        <svg class="ic"><use href="#i-tag"/></svg><span class="tb-btn-label">만들어보기!</span><span class="tb-price-short">만들기!</span>
       </button>
       <button class="tb-btn tb-structure" id="structureBtn" type="button" data-action="structure" aria-label="이 컨셉 핵심 구조 보기" title="이 컨셉 핵심 구조">
         <svg class="ic"><use href="#i-info"/></svg><span class="tb-btn-label">이 컨셉 핵심 구조</span>
@@ -107,6 +107,7 @@
     <main class="main" id="main">
       <header class="chat-header" id="chatHeader"></header>
       <div class="setup-strip" id="setupStrip" role="group" aria-label="세팅 전·후 비교"></div>
+      <div class="invite-bar" id="inviteBar" aria-label="초대 링크별 자동 역할" hidden></div>
       <div class="chat-scroll" id="chatScroll"></div>
       <div class="voice-stage" id="voiceStage" hidden></div>
       <div class="composer" id="composer">
@@ -130,8 +131,8 @@
   </div>
 </div>
 
-<button class="price-fab" type="button" data-action="open-price" aria-label="가격표 · 작업 범위 보기">
-  <svg class="ic"><use href="#i-tag"/></svg><span>가격표</span>
+<button class="price-fab" type="button" data-action="open-price" aria-label="만들어보기! · 견적 체크와 가격 안내">
+  <svg class="ic"><use href="#i-tag"/></svg><span>만들어보기!</span>
 </button>
 
 <a class="kakao-fab" href="https://open.kakao.com/o/sPpOXS2i" target="_blank" rel="noopener" aria-label="카톡 문의 — 카카오톡 1:1 문의 열기" data-kakao="fab">
@@ -158,7 +159,7 @@
 
 <div class="toast-root" id="toastRoot" aria-live="polite"></div>
 
-<script src="assets/data.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/data.js?v=3"></script>
+<script src="assets/app.js?v=3"></script>
 </body>
 </html>
