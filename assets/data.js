@@ -62,7 +62,7 @@
   const clan = {
     id: 'clan',
     tab: '클랜 · 길드방',
-    tabShort: '클랜·길드',
+    tabShort: '클랜',
     serverName: '만월 클랜',
     serverSub: '서든 · FPS 클랜',
     icon: 'shield',
@@ -103,9 +103,9 @@
     offlineCount: 0,
     categories: [
       {
-        id: 'info', name: '📌 안내·가입', channels: [
+        id: 'info', name: '│---【★ 안내·가입 ★】---│', channels: [
           {
-            id: 'welcome', type: 'text', name: '환영해요', badge: '🌐 누구나 보기', created: '2026. 12. 21.',
+            id: 'welcome', type: 'text', name: '🎉ㅣ환영-안내', badge: '🌐 누구나 보기', created: '2026. 12. 21.',
             topic: '만월 클랜 첫 방문 안내 · 3단계만 따라오세요',
             messages: [
               {
@@ -117,7 +117,8 @@
                   fields: [
                     { name: '1️⃣ 인사 남기기', value: '{{c|가입-기준}}을 읽고 {{c|용병채팅방}}에 짧게 인사 남겨 주세요.' },
                     { name: '2️⃣ 플레이 스타일 알리기', value: '주로 하는 시간대(예: 저녁 9시~12시)와 주 포지션을 같이 적어 주시면 파티 잡기 편해요.' },
-                    { name: '3️⃣ 음성방 들어오기', value: '{{v|용병음성방 1}}은 게스트도 자유롭게 입장할 수 있어요. 내전은 {{c|내전-파티모집}}에서 모집해요.' }
+                    { name: '3️⃣ 음성방 들어오기', value: '{{v|용병음성방 1}}은 게스트도 자유롭게 입장할 수 있어요. 내전은 {{c|내전-모집}}에서 모집해요.' },
+                    { name: '🧩 이 서버에 세팅된 것', value: '역할 3중 권한 잠금 · TempVoice 자동 음성방 · 🎟️ 가입 티켓 · 세요·픽가드·FlaviBot 연동 · 커스텀 이모지 12종' }
                   ],
                   footer: { text: '만월 클랜 · 마지막 수정 2026. 12. 21.' }
                 },
@@ -130,7 +131,7 @@
             ]
           },
           {
-            id: 'notice', type: 'text', name: '공지사항', badge: '👥 클랜원', created: '2026. 12. 21.',
+            id: 'notice', type: 'text', name: '📢ㅣ공지사항', badge: '👥 클랜원', created: '2026. 12. 21.',
             topic: '클랜 공지 · 꼭 확인해 주세요',
             messages: [
               {
@@ -156,7 +157,7 @@
             ]
           },
           {
-            id: 'join-rule', type: 'text', name: '가입-기준', badge: '🌐 누구나 보기', created: '2026. 12. 21.',
+            id: 'join-rule', type: 'text', name: '📋ㅣ가입-기준', badge: '🌐 누구나 보기', created: '2026. 12. 21.',
             topic: '클랜 가입 조건과 용병 이용 안내',
             messages: [
               {
@@ -167,8 +168,8 @@
                   fields: [
                     { name: '기본 조건', value: '· 만 15세 이상\n· 마이크 사용 가능\n· 디스코드 접속 가능한 시간대가 주 2회 이상' },
                     { name: '활동 기준', value: '· 주 1회 이상 내전 참여\n· 2주 이상 무단 미접속 시 운영진 확인 후 정리' },
-                    { name: '용병 · 게스트', value: '· 가입 없이 누구나 참여 가능\n· {{c|용병채팅방}}, {{v|용병음성방 1}} 자유 이용\n· 내전 참여는 {{c|내전-파티모집}} 모집 글 확인' },
-                    { name: '가입 방법', value: '{{c|환영해요}}에 주로 활동하는 시간대와 주 포지션을 남겨 주시면 운영진이 안내해 드려요.' }
+                    { name: '용병 · 게스트', value: '· 가입 없이 누구나 참여 가능\n· {{c|용병채팅방}}, {{v|용병음성방 1}} 자유 이용\n· 내전 참여는 {{c|내전-모집}} 모집 글 확인' },
+                    { name: '가입 방법', value: '{{c|환영-안내}}에 주로 활동하는 시간대와 주 포지션을 남겨 주시면 운영진이 안내해 드려요.' }
                   ],
                   footer: { text: '문의는 운영진에게 DM · 2026. 12. 21. 기준' }
                 },
@@ -177,13 +178,35 @@
               { a: 'seori', t: '오늘 오후 7:08', c: '기본 조건에 주 2회라고 써 있는데, 바쁘시면 미리 말씀만 해 주시면 됩니다!' },
               { a: 'hanwol', t: '오늘 오후 7:09', c: '넵 대신 말 없이 사라지는 게 제일 곤란해요 ㅋㅋ' }
             ]
+          },
+          {
+            id: 'join-ticket', type: 'text', name: '🎟️ㅣ가입-티켓', badge: '🌐 누구나 보기', created: '2026. 12. 21.',
+            topic: '가입 신청 · 운영진 문의 티켓 — 버튼을 누르면 비공개 채널이 열려요',
+            messages: [
+              {
+                a: 'hanwol', t: '오늘 오후 7:04',
+                embed: {
+                  color: '#f0b232', author: { name: '만월 클랜 · 운영진', icon: '🎟️' },
+                  title: '🎟️ 가입 신청 · 문의 티켓',
+                  desc: '가입을 원하시거나 운영진과 이야기할 내용이 있으면 아래 **가입 티켓 만들기** 버튼을 눌러 주세요.\n버튼을 누르면 운영진만 볼 수 있는 **비공개 티켓 채널**이 열립니다.',
+                  fields: [
+                    { name: '열리는 곳', value: '문의자 + 운영진만 보이는 비공개 티켓 채널', inline: true },
+                    { name: '평균 응답', value: '보통 10분 ~ 1시간 이내', inline: true },
+                    { name: '준비하면 좋은 것', value: '주로 하는 시간대 · 주 포지션 · 마이크 사용 여부', inline: true }
+                  ],
+                  footer: { text: 'Ticket Tool · 버튼을 누르면 티켓이 열립니다 (데모)' }
+                },
+                components: [{ type: 'buttons', buttons: [{ label: '🎟️ 가입 티켓 만들기', style: 'primary', action: 'toast', toast: '가입 티켓 모달이 열립니다 (데모) — 문의자와 운영진만 보는 비공개 채널이 만들어져요' }, { label: '📋 가입 기준 먼저 보기', style: 'secondary', action: 'toast', toast: '가입 기준 안내가 열립니다' }] }]
+              },
+              { a: 'seori', t: '오늘 오후 7:06', c: '티켓은 운영진이 확인하는 대로 바로 답장드려요!' }
+            ]
           }
         ]
       },
       {
-        id: 'community', name: '💬 커뮤니티', channels: [
+        id: 'community', name: '│---【 💬 클랜 라운지 】---│', channels: [
           {
-            id: 'chat', type: 'text', name: '자유채팅', badge: '👥 클랜원', created: '2026. 12. 21.', unread: true,
+            id: 'chat', type: 'text', name: '💬ㅣ클랜채팅', badge: '👥 클랜원', created: '2026. 12. 21.', unread: true,
             topic: '아무 얘기나 편하게',
             messages: [
               { a: 'dotori', t: '오늘 오후 8:02', c: '다들 오늘 에임 왜 이렇게 안 좋음... 3판 연속 5킬 함' },
@@ -199,7 +222,7 @@
             ]
           },
           {
-            id: 'highlight', type: 'text', name: '하이라이트-인증', badge: '👥 클랜원', created: '2026. 12. 21.',
+            id: 'highlight', type: 'text', name: '🔥ㅣ하이라이트-인증', badge: '👥 클랜원', created: '2026. 12. 21.',
             topic: '하이라이트 영상 · 스크린샷 인증',
             messages: [
               {
@@ -216,22 +239,22 @@
         ]
       },
       {
-        id: 'clan', name: '⚔️ 클랜·용병', channels: [
+        id: 'clan', name: '│---【 ⚔️ 내전·용병 】---│', channels: [
           {
-            id: 'mercenary', type: 'text', name: '용병채팅방', badge: '🌐 용병 공개', created: '2026. 12. 21.', unread: true, mentions: 2,
+            id: 'mercenary', type: 'text', name: '🛡️ㅣ용병-채팅방', badge: '🌐 용병 공개', created: '2026. 12. 21.', unread: true, mentions: 2,
             topic: '용병 · 게스트 출입구 · 가입 전에 편하게 문의하세요',
             messages: [
               { a: 'guest1', t: '오늘 오후 8:30', c: '용병 가능한 시간대가 어떻게 되나요? 평일 저녁 9시 이후요' },
               { a: 'baekho', t: '오늘 오후 8:31', c: '평일 9시 이후면 잘 맞아요! 금요일 내전도 9시 시작입니다' },
               { a: 'guest2', t: '오늘 오후 8:33', c: '저도 용병 한자리 남으면 끼워 주세요 ㅎㅎ' },
-              { a: 'hanwol', t: '오늘 오후 8:34', c: '네네 자리 있으면 {{c|내전-파티모집}}에 공지 올릴게요' },
+              { a: 'hanwol', t: '오늘 오후 8:34', c: '네네 자리 있으면 {{c|내전-모집}}에 공지 올릴게요' },
               { a: 'guest3', t: '오늘 오후 8:36', c: '용병도 커스텀 이모지 쓸 수 있나요?' },
               { a: 'seori', t: '오늘 오후 8:37', c: '이 채널에선 기본 이모지만 되고, 가입하면 클랜 전용 이모지 쓸 수 있어요 🙂', reactions: [{ e: '👍', n: 2 }] },
               { a: 'guest1', t: '오늘 오후 8:39', c: '가입 기준 보고 다시 연락드릴게요 감사합니다!', reactions: [{ e: '👋', n: 2 }] }
             ]
           },
           {
-            id: 'party-find', type: 'text', name: '내전-파티모집', badge: '👥 클랜원', created: '2026. 12. 21.',
+            id: 'party-find', type: 'text', name: '⚔️ㅣ내전-모집', badge: '👥 클랜원', created: '2026. 12. 21.',
             topic: '내전 · 파티 모집 · 인원이 차면 음성방으로 이동',
             messages: [
               {
@@ -258,7 +281,7 @@
             ]
           },
           {
-            id: 'bot-cmd', type: 'text', name: '봇-명령어', badge: '🌐 누구나 보기', created: '2026. 12. 21.',
+            id: 'bot-cmd', type: 'text', name: '🤖ㅣ봇-명령어', badge: '🌐 누구나 보기', created: '2026. 12. 21.',
             topic: '세요 · FlaviBot 명령어 모음',
             messages: [
               {
@@ -301,15 +324,15 @@
         ]
       },
       {
-        id: 'voice', name: '🔊 음성 채널', channels: [
-          { id: 'v_merc1', type: 'voice', name: '용병음성방 1', badge: '🌐 용병 공개', topic: '게스트 · 용병 누구나 입장 가능', limit: 8, members: ['guest1', 'guest2', 'baekho', 'yuja'], speaking: ['guest1', 'baekho'], created: '2026. 12. 21.' },
-          { id: 'v_clan', type: 'voice', name: '클랜 음성방', badge: '👥 클랜원', topic: '클랜원 내전 · 파티 음성방', limit: 10, members: ['hanwol', 'night', 'choco', 'dotori', 'haesol', 'nightsky'], speaking: ['hanwol', 'dotori', 'haesol'], created: '2026. 12. 21.' }
+        id: 'voice', name: '│---【 🔊 음성 채널 】---│', channels: [
+          { id: 'v_merc1', type: 'voice', name: '🔊ㅣ용병음성방 1', badge: '🌐 용병 공개', topic: '게스트 · 용병 누구나 입장 가능', limit: 8, members: ['guest1', 'guest2', 'baekho', 'yuja'], speaking: ['guest1', 'baekho'], created: '2026. 12. 21.' },
+          { id: 'v_clan', type: 'voice', name: '🔊ㅣ클랜-음성방', badge: '👥 클랜원', topic: '클랜원 내전 · 파티 음성방', limit: 10, members: ['hanwol', 'night', 'choco', 'dotori', 'haesol', 'nightsky'], speaking: ['hanwol', 'dotori', 'haesol'], created: '2026. 12. 21.' }
         ]
       },
       {
-        id: 'personal', name: '➕ 개인 음성방', channels: [
+        id: 'personal', name: '│---【 🎛️ 개인 음성방 】---│', channels: [
           {
-            id: 'room-set', type: 'text', name: '방-설정', badge: '👥 클랜원', created: '2026. 12. 21.',
+            id: 'room-set', type: 'text', name: '🎛️ㅣ방-설정', badge: '👥 클랜원', created: '2026. 12. 21.',
             topic: '방을 만든 뒤 여기서 설정하세요 (TempVoice 버튼 15개)',
             messages: [
               {
@@ -323,13 +346,13 @@
               { a: 'hanwol', t: '오늘 오후 6:44', c: '이거 있으면 방 이름 바꾸려고 명령어 칠 필요 없어서 좋아요', reactions: [{ e: '👍', n: 2 }] }
             ]
           },
-          { id: 'v_create', type: 'voice', creator: true, name: '방 만들기', topic: '입장하면 내 전용 음성방이 만들어져요' }
+          { id: 'v_create', type: 'voice', creator: true, name: '➕ㅣ방-만들기', topic: '입장하면 내 전용 음성방이 만들어져요' }
         ]
       },
       {
-        id: 'staff', name: '🔒 운영진 전용', channels: [
+        id: 'staff', name: '│---【 🔒 운영진 전용 】---│', channels: [
           {
-            id: 'logs', type: 'text', name: '로그-제재기록', badge: '🔒 운영진 전용', locked: true, created: '2026. 12. 21.',
+            id: 'logs', type: 'text', name: '📋ㅣ제재-로그', badge: '🔒 운영진 전용', locked: true, created: '2026. 12. 21.',
             topic: '픽가드 자동 제재 로그 · 운영진만 열람',
             messages: [
               {
@@ -369,7 +392,8 @@
     ],
     structure: {
       size: '30~120명', fit: '서든 · FPS / RPG 클랜 · 길드', keyword: '클랜방',
-      channels: '카테고리 6개 · 채널 13개',
+      channels: '카테고리 6개 · 채널 14개',
+      setup: ['역할 권한 3중 잠금', 'TempVoice 자동 음성방', '🎟️ 가입 티켓', '세요·픽가드·FlaviBot 연동', '커스텀 이모지 12종'],
       roles: [
         { name: '클랜마스터', color: '#f0b232', desc: '1명 · 서버 소유자' },
         { name: '운영진', color: '#f23f43', desc: '공지 · 제재 · 내전 운영' },
@@ -379,9 +403,9 @@
         { name: '봇', color: '#949ba4', desc: '세요 · TempVoice 등 4종' }
       ],
       zones: [
-        { icon: '🌐', label: '용병 · 게스트 공개', tone: 'open', desc: '환영해요 · 가입-기준 · 용병채팅방 · 용병음성방 1 · 봇-명령어' },
-        { icon: '🔓', label: '클랜원 공개', tone: 'open', desc: '공지사항 · 자유채팅 · 하이라이트-인증 · 내전-파티모집 · 클랜 음성방 · 개인 음성방' },
-        { icon: '🔒', label: '운영진 비공개', tone: 'lock', desc: '로그-제재기록 — 운영진 · 클랜마스터만 보입니다' }
+        { icon: '🌐', label: '용병 · 게스트 공개', tone: 'open', desc: '🎉ㅣ환영-안내 · 📋ㅣ가입-기준 · 🎟️ㅣ가입-티켓 · 🛡️ㅣ용병-채팅방 · 🔊ㅣ용병음성방 1 · 🤖ㅣ봇-명령어' },
+        { icon: '🔓', label: '클랜원 공개', tone: 'open', desc: '📢ㅣ공지사항 · 💬ㅣ클랜채팅 · 🔥ㅣ하이라이트-인증 · ⚔️ㅣ내전-모집 · 🔊ㅣ클랜-음성방 · 🎛️ㅣ방-설정' },
+        { icon: '🔒', label: '운영진 비공개', tone: 'lock', desc: '📋ㅣ제재-로그 — 운영진 · 클랜마스터만 보입니다' }
       ],
       bots: [
         { name: '세요', color: '#5865f2', desc: '전적 조회 · 팀짜기 · 대룰맵' },
@@ -399,7 +423,7 @@
   const azit = {
     id: 'azit',
     tab: '소수 지인 · 아지트',
-    tabShort: '지인 아지트',
+    tabShort: '아지트',
     serverName: '옥상 아지트',
     serverSub: '친구 · 동료 소수 모임',
     icon: 'house',
@@ -429,9 +453,9 @@
     offlineCount: 0,
     categories: [
       {
-        id: 'info', name: '📌 안내', channels: [
+        id: 'info', name: '━━ ✦ 아지트 ✦ ━━', channels: [
           {
-            id: 'rules', type: 'text', name: '공지·규칙', badge: '🌐 전체 공개', created: '2026. 12. 18.',
+            id: 'rules', type: 'text', name: '🏠ㅣ공지-세줄', badge: '🌐 전체 공개', created: '2026. 12. 18.',
             topic: '아지트 규칙 & 공지 — 딱 세 줄',
             messages: [
               {
@@ -440,6 +464,9 @@
                   color: '#f0b232', author: { name: '방장 하루', tone: 3 },
                   title: '🏠 옥상 아지트 규칙 (3줄)',
                   desc: '**1.** 욕설 · 정치 · 비방 금지 — 장난은 서로 기분 맞을 때까지 🙏\n**2.** 노래방 들어오면 마이크 켜는 게 매너\n**3.** 방을 만들면 아무도 없을 때 자동으로 사라져요 (TempVoice)',
+                  fields: [
+                    { name: '🧩 이 서버에 세팅된 것', value: '규칙 3줄 공지 · FlaviBot 노래방 · TempVoice 개인방 · 사운드보드 8종 · 포럼형 자료실' }
+                  ],
                   footer: { text: '방장 하루 · 2026. 12. 18.' }
                 },
                 reactions: [{ e: '✅', n: 9 }, { e: '👍', n: 4 }]
@@ -451,9 +478,9 @@
         ]
       },
       {
-        id: 'lounge', name: '☕ 라운지', channels: [
+        id: 'lounge', name: '━━ ✦ 라운지 ✦ ━━', channels: [
           {
-            id: 'chat', type: 'text', name: '자유채팅', badge: '🌐 전체 공개', created: '2026. 12. 18.', unread: true,
+            id: 'chat', type: 'text', name: '☕ㅣ수다-라운지', badge: '🌐 전체 공개', created: '2026. 12. 18.', unread: true,
             topic: '라운지에서 아무 말이나',
             messages: [
               { a: 'tokki', t: '오늘 오후 7:58', c: '오늘 저녁 뭐 먹음?' },
@@ -469,7 +496,7 @@
             ]
           },
           {
-            id: 'photo', type: 'text', name: '사진·짤방', badge: '🌐 전체 공개', created: '2026. 12. 18.',
+            id: 'photo', type: 'text', name: '📸ㅣ사진-짤방', badge: '🌐 전체 공개', created: '2026. 12. 18.',
             topic: '사진 · 짤 자유롭게',
             messages: [
               {
@@ -488,7 +515,7 @@
             ]
           },
           {
-            id: 'archive', type: 'forum', name: '자료실', badge: '🌐 전체 공개', created: '2026. 12. 18.',
+            id: 'archive', type: 'forum', name: '🗂️ㅣ자료실', badge: '🌐 전체 공개', created: '2026. 12. 18.',
             topic: '같이 볼 영화 · 맛집 · 추천 링크 모음 (게시판)',
             posts: [
               {
@@ -555,9 +582,9 @@
         ]
       },
       {
-        id: 'fun', name: '🎵 음성·놀거리', channels: [
+        id: 'fun', name: '━━ ✦ 놀거리 ✦ ━━', channels: [
           {
-            id: 'music', type: 'text', name: '노래·명령어', badge: '🌐 전체 공개', created: '2026. 12. 18.',
+            id: 'music', type: 'text', name: '🎵ㅣ노래-신청', badge: '🌐 전체 공개', created: '2026. 12. 18.',
             topic: 'FlaviBot — 곡 제목만 치면 바로 재생돼요',
             messages: [
               { a: 'tokki', t: '오늘 오후 8:30', c: '오늘 노래방 갈 사람?' },
@@ -588,7 +615,7 @@
             ]
           },
           {
-            id: 'room-set', type: 'text', name: '방-설정', badge: '🌐 전체 공개', created: '2026. 12. 18.',
+            id: 'room-set', type: 'text', name: '🎛️ㅣ방-설정', badge: '🌐 전체 공개', created: '2026. 12. 18.',
             topic: 'TempVoice 방 설정 — 방을 만든 뒤 여기서 바꾸세요',
             messages: [
               {
@@ -602,21 +629,22 @@
               { a: 'haru', t: '오늘 오후 6:03', c: '방 만들고 여기서 이름 바꾸면 돼요~' }
             ]
           },
-          { id: 'v_lounge', type: 'voice', name: '아지트 라운지', badge: '🌐 전체 공개', topic: '고정 라운지 — 누구나 입장 · 사운드보드 🎵', limit: 12, members: ['haru', 'tokki', 'happy', 'dohyun', 'minji'], speaking: ['tokki', 'happy', 'haru'], created: '2026. 12. 18.', soundboard: ['두둥탁', '뿡', 'L을 가져가', 'Vine Boom', 'FAAAH', '공습경보', '짜잔', '박수'] },
-          { id: 'v_create', type: 'voice', creator: true, name: '방 만들기', topic: '입장하면 내 전용 음성방이 만들어져요' }
+          { id: 'v_lounge', type: 'voice', name: '🔊ㅣ아지트-라운지', badge: '🌐 전체 공개', topic: '고정 라운지 — 누구나 입장 · 사운드보드 🎵', limit: 12, members: ['haru', 'tokki', 'happy', 'dohyun', 'minji'], speaking: ['tokki', 'happy', 'haru'], created: '2026. 12. 18.', soundboard: ['두둥탁', '뿡', 'L을 가져가', 'Vine Boom', 'FAAAH', '공습경보', '짜잔', '박수'] },
+          { id: 'v_create', type: 'voice', creator: true, name: '➕ㅣ방-만들기', topic: '입장하면 내 전용 음성방이 만들어져요' }
         ]
       }
     ],
     structure: {
       size: '10~30명', fit: '친구 · 동료 소수 모임', keyword: '아지트방',
       channels: '카테고리 3개 · 채널 8개',
+      setup: ['규칙 3줄 공지', 'FlaviBot 노래방', 'TempVoice 개인방', '사운드보드 8종', '포럼형 자료실'],
       roles: [
         { name: '방장', color: '#f0b232', desc: '1명 · 공지 · 방 정리' },
         { name: '멤버', color: '#e4e8ee', desc: '친구들 — 전 채널 자유 이용' },
         { name: '봇', color: '#949ba4', desc: 'FlaviBot · TempVoice' }
       ],
       zones: [
-        { icon: '🌐', label: '전체 공개', tone: 'open', desc: '공지·규칙 · 자유채팅 · 사진·짤방 · 자료실 · 노래·명령어 · 방-설정 · 아지트 라운지' },
+        { icon: '🌐', label: '전체 공개', tone: 'open', desc: '🏠ㅣ공지-세줄 · ☕ㅣ수다-라운지 · 📸ㅣ사진-짤방 · 🗂️ㅣ자료실 · 🎵ㅣ노래-신청 · 🎛️ㅣ방-설정 · 🔊ㅣ아지트-라운지' },
         { icon: '🪶', label: '운영진 구역 없음', tone: 'open', desc: '무거운 제재 · 권한 설정 없이 가볍게. 필요한 것만 최소한으로' }
       ],
       bots: [
@@ -633,7 +661,7 @@
   const party = {
     id: 'party',
     tab: '종합 게임 · 파티 커뮤니티',
-    tabShort: '게임 파티',
+    tabShort: '파티',
     serverName: '파티존',
     serverSub: '다수 게임 유저 커뮤니티',
     icon: 'gamepad',
@@ -667,15 +695,15 @@
       M('peach', '피치', 'user', 3, 'online'),
       M('coco', '코코', 'user', 4, 'online'),
       M('bot_carl', 'Carl-bot', 'bot', 0, 'online', { bot: true, initial: 'C' }),
-      M('bot_party', '파티봇', 'bot', 2, 'online', { bot: true, initial: '파' }),
-      M('bot_ticket', '티켓봇', 'bot', 5, 'online', { bot: true, initial: '티' })
+      M('bot_party', 'TempVoice', 'bot', 2, 'online', { bot: true, initial: 'T' }),
+      M('bot_ticket', 'Ticket Tool', 'bot', 5, 'online', { bot: true, initial: 'T' })
     ],
     offlineCount: 148,
     categories: [
       {
-        id: 'start', name: '👋 시작하기', channels: [
+        id: 'start', name: '╔═ 🎮 시작하기 ═╗', channels: [
           {
-            id: 'welcome', type: 'text', name: '환영·규칙', badge: '🌐 전체 공개', created: '2026. 12. 15.',
+            id: 'welcome', type: 'text', name: '👋ㅣ환영-규칙', badge: '🌐 전체 공개', created: '2026. 12. 15.',
             topic: '처음 오셨다면 여기부터 · 규칙을 확인해 주세요',
             messages: [
               {
@@ -687,7 +715,8 @@
                   fields: [
                     { name: '기본 규칙', value: '· 서로 존중, 욕설 · 비하 금지\n· 광고 · 타 서버 홍보 금지\n· 음성방에서는 상대가 듣고 있다는 점 기억하기' },
                     { name: '꼭 해주세요', value: '· {{c|역할-선택}}에서 게임 · 포지션 역할 선택\n· 파티 모집은 {{c|파티-모집}}에 글 작성' },
-                    { name: '문의', value: '문제가 있으면 {{c|티켓-문의}}에서 티켓을 열어 주세요.' }
+                    { name: '문의', value: '문제가 있으면 {{c|티켓-문의}}에서 티켓을 열어 주세요.' },
+                    { name: '🧩 이 서버에 세팅된 것', value: '역할 선택 버튼(Carl-bot) · Ticket Tool 비공개 티켓 · TempVoice 파티방 자동생성 · 환영·규칙 임베드 · 사운드보드' }
                   ],
                   footer: { text: '파티존 운영진 · 2026. 12. 15. 개정' }
                 },
@@ -699,7 +728,7 @@
             ]
           },
           {
-            id: 'roles', type: 'text', name: '역할-선택', badge: '🌐 전체 공개', created: '2026. 12. 15.',
+            id: 'roles', type: 'text', name: '🎮ㅣ역할-선택', badge: '🌐 전체 공개', created: '2026. 12. 15.',
             topic: '게임 · 포지션 역할을 눌러서 선택하세요 (언제든 변경 가능)',
             messages: [
               {
@@ -738,9 +767,9 @@
         ]
       },
       {
-        id: 'news', name: '📢 소식·이벤트', channels: [
+        id: 'news', name: '╔═ 📢 소식·이벤트 ═╗', channels: [
           {
-            id: 'events', type: 'text', name: '이벤트·일정', badge: '🌐 전체 공개', created: '2026. 12. 15.',
+            id: 'events', type: 'text', name: '🏆ㅣ이벤트-일정', badge: '🌐 전체 공개', created: '2026. 12. 15.',
             topic: '서버 이벤트 · 스크림 일정 공지',
             messages: [
               {
@@ -766,9 +795,9 @@
         ]
       },
       {
-        id: 'play', name: '🎮 파티·스크림', channels: [
+        id: 'play', name: '╔═ ⚔️ 파티·스크림 ═╗', channels: [
           {
-            id: 'party-find', type: 'text', name: '파티-모집', badge: '🌐 전체 공개', created: '2026. 12. 15.', unread: true, mentions: 1,
+            id: 'party-find', type: 'text', name: '🎯ㅣ파티-모집', badge: '🌐 전체 공개', created: '2026. 12. 15.', unread: true, mentions: 1,
             topic: '게임별 파티 모집 — 인원은 자유롭게 적어 주세요',
             messages: [
               { a: 'juni', t: '오늘 오후 8:40', c: '🎯 발로란트 랭크 5인큐 구해요 (3/5)\n골드~플래티넘 · 저녁 9시~12시 · 마이크 필수!', reactions: [{ e: '🎯', n: 3 }] },
@@ -781,7 +810,7 @@
             ]
           },
           {
-            id: 'scrim', type: 'text', name: '스크림·랭크', badge: '🌐 전체 공개', created: '2026. 12. 15.',
+            id: 'scrim', type: 'text', name: '⚔️ㅣ스크림-랭크', badge: '🌐 전체 공개', created: '2026. 12. 15.',
             topic: '스크림 일정 · 팀 공지 · 전적 인증',
             messages: [
               {
@@ -795,7 +824,7 @@
                     { name: '방식', value: '16인 토너먼트 → 결승 3판', inline: true },
                     { name: '상금', value: '우승팀 게임 캐시 3만 원', inline: true }
                   ],
-                  footer: { text: '참가 신청은 아래 버튼 · 문의는 ' + '#티켓-문의' }
+                  footer: { text: '참가 신청은 아래 버튼 · 문의는 ' + '#🎫ㅣ티켓-문의' }
                 },
                 components: [{ type: 'buttons', buttons: [{ label: '⚔️ 팀 등록', style: 'primary', toast: '팀 등록 양식이 열립니다' }, { label: '📋 규칙 보기', style: 'secondary', toast: '스크림 규칙 문서가 열립니다' }] }],
                 reactions: [{ e: '⚔️', n: 5 }]
@@ -809,9 +838,9 @@
         ]
       },
       {
-        id: 'media', name: '💬 수다·미디어', channels: [
+        id: 'media', name: '╔═ 💬 수다·미디어 ═╗', channels: [
           {
-            id: 'chat', type: 'text', name: '자유수다', badge: '🌐 전체 공개', created: '2026. 12. 15.',
+            id: 'chat', type: 'text', name: '💬ㅣ자유수다', badge: '🌐 전체 공개', created: '2026. 12. 15.',
             topic: '게임 얘기부터 일상까지 아무거나',
             messages: [
               { a: 'bomi', t: '오늘 오후 8:20', c: '다들 연말 계획 뭐 있어요?' },
@@ -823,7 +852,7 @@
             ]
           },
           {
-            id: 'highlight', type: 'text', name: '하이라이트', badge: '🌐 전체 공개', created: '2026. 12. 15.',
+            id: 'highlight', type: 'text', name: '🎬ㅣ하이라이트', badge: '🌐 전체 공개', created: '2026. 12. 15.',
             topic: '오늘의 명장면 · 클립 · 스크린샷 공유',
             messages: [
               { a: 'blue', t: '오늘 오후 8:50', c: '이거 진짜 에이스각이었음', attach: [{ kind: 'img', src: 'assets/img/gaming.jpg', name: '에이스_스샷.jpg' }], reactions: [{ e: '🔥', n: 7 }, { e: '😂', n: 3 }] },
@@ -836,29 +865,29 @@
         ]
       },
       {
-        id: 'voice', name: '🎧 보이스 허브', channels: [
-          { id: 'v_party1', type: 'voice', name: '파티 보이스 1', badge: '🌐 전체 공개', topic: '게임 파티용 음성방 · 누구나 입장', limit: 8, members: ['juni', 'mochi', 'soda', 'tiger'], speaking: ['juni', 'soda'], created: '2026. 12. 15.', soundboard: ['두둥탁', '짜잔', '박수', '우와', '에헴', '띠링'] },
-          { id: 'v_scrim', type: 'voice', name: '스크림 보이스', badge: '🌐 전체 공개', topic: '스크림 진행 · 관전 환영', limit: 10, members: ['zero', 'lime', 'kai', 'rex'], speaking: ['kai', 'zero'], created: '2026. 12. 15.', soundboard: ['두둥탁', '박수', '우와'] },
-          { id: 'v_create', type: 'voice', creator: true, name: '파티방 자동 생성', topic: '입장하면 파티용 음성방이 자동으로 만들어져요' }
+        id: 'voice', name: '╔═ 🎧 보이스 허브 ═╗', channels: [
+          { id: 'v_party1', type: 'voice', name: '🔊ㅣ파티-보이스 1', badge: '🌐 전체 공개', topic: '게임 파티용 음성방 · 누구나 입장', limit: 8, members: ['juni', 'mochi', 'soda', 'tiger'], speaking: ['juni', 'soda'], created: '2026. 12. 15.', soundboard: ['두둥탁', '짜잔', '박수', '우와', '에헴', '띠링'] },
+          { id: 'v_scrim', type: 'voice', name: '🔊ㅣ스크림-보이스', badge: '🌐 전체 공개', topic: '스크림 진행 · 관전 환영', limit: 10, members: ['zero', 'lime', 'kai', 'rex'], speaking: ['kai', 'zero'], created: '2026. 12. 15.', soundboard: ['두둥탁', '박수', '우와'] },
+          { id: 'v_create', type: 'voice', creator: true, name: '➕ㅣ파티방-자동생성', topic: '입장하면 파티용 음성방이 자동으로 만들어져요' }
         ]
       },
       {
-        id: 'support', name: '🎫 고객지원', channels: [
+        id: 'support', name: '╔═ 🎫 고객지원 ═╗', channels: [
           {
-            id: 'ticket', type: 'text', name: '티켓-문의', badge: '🌐 전체 공개', created: '2026. 12. 15.',
+            id: 'ticket', type: 'text', name: '🎫ㅣ티켓-문의', badge: '🌐 전체 공개', created: '2026. 12. 15.',
             topic: '문의 · 건의 · 신고 — 티켓을 열면 비공개 채널이 만들어져요',
             messages: [
               {
                 a: 'bot_ticket', t: '오늘 오후 6:10',
                 embed: {
-                  color: '#5865f2', author: { name: '티켓봇', bot: true, tone: 5, initial: '티' },
+                  color: '#5865f2', author: { name: 'Ticket Tool', bot: true, tone: 5, initial: 'T' },
                   title: '🎫 고객지원 티켓',
                   desc: '문의 · 건의 · 신고가 있으면 아래 버튼으로 **비공개 티켓**을 만들어 주세요.\n내용은 운영진만 볼 수 있고, 해결되면 채널이 자동으로 닫힙니다.',
                   fields: [
                     { name: '응답 시간', value: '보통 10분 ~ 1시간 이내', inline: true },
                     { name: '티켓 항목', value: '계정 문제 · 역할 오류 · 신고 · 제휴 · 건의', inline: true }
                   ],
-                  footer: { text: '티켓봇 · 버튼을 누르면 모달이 열립니다 (데모)' }
+                  footer: { text: 'Ticket Tool · 버튼을 누르면 모달이 열립니다 (데모)' }
                 },
                 components: [{ type: 'buttons', buttons: [{ label: '🎫 티켓 만들기', style: 'primary', action: 'ticket-open' }, { label: '📖 이용 가이드', style: 'secondary', toast: '티켓 이용 가이드가 열립니다' }] }]
               },
@@ -870,23 +899,24 @@
     ],
     structure: {
       size: '50~300명', fit: '여러 게임을 하는 파티 커뮤니티', keyword: '파티방',
-      channels: '카테고리 6개 · 채널 12개',
+      channels: '카테고리 6개 · 채널 11개',
+      setup: ['역할 선택 버튼(Carl-bot)', 'Ticket Tool 비공개 티켓', 'TempVoice 파티방 자동생성', '환영·규칙 임베드', '사운드보드'],
       roles: [
         { name: '총관리자', color: '#ff5c5c', desc: '1명 · 서버 전체 관리' },
         { name: '모더레이터', color: '#eb459e', desc: '티켓 · 신고 처리 · 채널 정리' },
         { name: '인증 멤버', color: '#3ba55c', desc: '역할 선택 완료 · 파티 참여' },
         { name: '일반 유저', color: '#cfd3da', desc: '갓 가입 · 규칙 확인 전' },
-        { name: '봇', color: '#949ba4', desc: 'Carl-bot · 파티봇 · 티켓봇' }
+        { name: '봇', color: '#949ba4', desc: 'Carl-bot · Ticket Tool · TempVoice' }
       ],
       zones: [
-        { icon: '🌐', label: '전체 공개', tone: 'open', desc: '환영·규칙 · 역할-선택 · 이벤트·일정 · 파티-모집 · 스크림·랭크 · 하이라이트 · 티켓-문의' },
-        { icon: '🎮', label: '보이스 허브', tone: 'open', desc: '파티 보이스 1 · 스크림 보이스 · 파티방 자동 생성' },
+        { icon: '🌐', label: '전체 공개', tone: 'open', desc: '👋ㅣ환영-규칙 · 🎮ㅣ역할-선택 · 🏆ㅣ이벤트-일정 · 🎯ㅣ파티-모집 · ⚔️ㅣ스크림-랭크 · 🎬ㅣ하이라이트 · 🎫ㅣ티켓-문의' },
+        { icon: '🎮', label: '보이스 허브', tone: 'open', desc: '🔊ㅣ파티-보이스 1 · 🔊ㅣ스크림-보이스 · ➕ㅣ파티방-자동생성' },
         { icon: '🔒', label: '티켓 비공개 채널', tone: 'lock', desc: '티켓을 열면 문의자와 운영진만 볼 수 있는 채널이 자동 생성' }
       ],
       bots: [
         { name: 'Carl-bot', color: '#5865f2', desc: '게임 · 포지션 역할 선택 버튼 (Self-role)' },
-        { name: '파티봇', color: '#23a55a', desc: '파티방 자동 생성 · 음성방 안내' },
-        { name: '티켓봇', color: '#9b59b6', desc: '문의 모달 → 비공개 티켓 채널 자동 생성' }
+        { name: 'TempVoice', color: '#23a55a', desc: '파티방 자동 생성 · 음성방 안내' },
+        { name: 'Ticket Tool', color: '#9b59b6', desc: '문의 모달 → 비공개 티켓 채널 자동 생성' }
       ],
       points: ['게임 · 포지션 역할 버튼으로 원하는 파티 알림만 받기', '게임별 파티 · 스크림 모집 채널 분리', '티켓 모달 → 비공개 채널 → 운영진 응대 자동화']
     }
@@ -923,16 +953,16 @@
       M('nayeon', '나연', 'mem', 3, 'online'),
       M('yujin', '유진', 'mem', 6, 'online'),
       M('taeo', '태오', 'mem', 8, 'online'),
-      M('bot_attend', '출석봇', 'bot', 2, 'online', { bot: true, initial: '출' }),
-      M('bot_vote', '투표봇', 'bot', 0, 'online', { bot: true, initial: '투' }),
+      M('bot_attend', '마냥', 'bot', 2, 'online', { bot: true, initial: '마' }),
+      M('bot_vote', 'Carl-bot', 'bot', 0, 'online', { bot: true, initial: 'C' }),
       M('bot_temp3', 'TempVoice', 'bot', 6, 'online', { bot: true, initial: 'T' })
     ],
     offlineCount: 0,
     categories: [
       {
-        id: 'guide', name: '📋 안내·일정', channels: [
+        id: 'guide', name: '─── ▍안내·일정 ───', channels: [
           {
-            id: 'guide', type: 'text', name: '이용-안내', badge: '🌐 전체 공개', created: '2026. 12. 10.',
+            id: 'guide', type: 'text', name: '📖ㅣ이용-안내', badge: '🌐 전체 공개', created: '2026. 12. 10.',
             topic: '매일 서재 이용 안내 · 처음엔 여기만 읽고 시작하세요',
             messages: [
               {
@@ -944,7 +974,8 @@
                   fields: [
                     { name: '1️⃣ 오늘 목표 쓰기', value: '{{c|오늘의-목표}}에 오늘 할 일을 한 줄로 남깁니다.' },
                     { name: '2️⃣ 집중할 땐 음성방', value: '{{v|집중 스터디룸 1}}은 마이크 없이 **조용히** 같이 공부하는 방이에요.' },
-                    { name: '3️⃣ 질문은 포럼에', value: '{{c|질문-게시판}}에 올리면 운영팀이 24시간 안에 답변합니다.' }
+                    { name: '3️⃣ 질문은 포럼에', value: '{{c|질문-게시판}}에 올리면 운영팀이 24시간 안에 답변합니다.' },
+                    { name: '🧩 이 서버에 세팅된 것', value: '마냥 출석 체크 · Carl-bot 주제 투표 · 질문/해결됨 Q&A · TempVoice 개인 작업실 · 자료 아카이브' }
                   ],
                   footer: { text: '매일 서재 · 2026. 12. 10.' }
                 },
@@ -955,7 +986,7 @@
             ]
           },
           {
-            id: 'notice-vote', type: 'text', name: '공지·투표', badge: '🌐 전체 공개', created: '2026. 12. 10.', unread: true,
+            id: 'notice-vote', type: 'text', name: '🗳️ㅣ공지-투표', badge: '🌐 전체 공개', created: '2026. 12. 10.', unread: true,
             topic: '크루 공지 + 이번 주 투표 (참여해 주세요)',
             messages: [
               {
@@ -976,7 +1007,7 @@
                 a: 'bot_vote', t: '오늘 오후 6:31',
                 embed: {
                   kind: 'poll', id: 'study-poll', color: '#5865f2',
-                  author: { name: '투표봇', bot: true, tone: 0, initial: '투' },
+                  author: { name: 'Carl-bot', bot: true, tone: 0, initial: 'C' },
                   title: '📊 이번 주 스터디 주제 투표',
                   desc: '다음 주에 같이 다룰 주제를 골라 주세요. **1개만** 선택할 수 있고, 다시 누르면 바꿀 수 있어요.',
                   options: [
@@ -985,7 +1016,7 @@
                     { label: '면접 예상 질문 뽑기', votes: 3 },
                     { label: '자유 주제 (수시)', votes: 1 }
                   ],
-                  footer: { text: '투표봇 · 12월 28일 밤 12시 마감 · 14명 참여 중' }
+                  footer: { text: 'Carl-bot · 12월 28일 밤 12시 마감 · 14명 참여 중' }
                 }
               },
               { a: 'harin', t: '오늘 오후 6:40', c: '오 자유 주제는 살짝 적네 ㅋㅋ' }
@@ -994,15 +1025,15 @@
         ]
       },
       {
-        id: 'checkin', name: '✍️ 인증·소통', channels: [
+        id: 'checkin', name: '─── ▍인증·소통 ───', channels: [
           {
-            id: 'goal', type: 'text', name: '오늘의-목표', badge: '👥 멤버', created: '2026. 12. 10.',
+            id: 'goal', type: 'text', name: '✅ㅣ오늘의-목표', badge: '👥 멤버', created: '2026. 12. 10.',
             topic: '오늘 할 일 한 줄로 남기기 · 자정에 출석 집계',
             messages: [
               {
                 a: 'bot_attend', t: '오늘 오후 7:00',
                 embed: {
-                  color: '#23a55a', id: 'study-attend', author: { name: '출석봇', bot: true, tone: 2, initial: '출' },
+                  color: '#23a55a', id: 'study-attend', author: { name: '마냥', bot: true, tone: 2, initial: '마' },
                   title: '✅ 오늘 출석 체크 (12. 27)',
                   desc: '오늘의 목표를 아래에 남기면 자동으로 출석이 잡혀요.\n**연속 출석**이 쌓일수록 랭킹이 올라가요 🚀',
                   fields: [
@@ -1010,7 +1041,7 @@
                     { name: '연속 출석 1위', value: '도윤 — **12일**', inline: true },
                     { name: '내 연속 출석', value: '3일 🔥', inline: true }
                   ],
-                  footer: { text: '출석봇 · 매일 자정 00:00 마감' }
+                  footer: { text: '마냥 · 매일 자정 00:00 마감' }
                 },
                 components: [{ type: 'buttons', buttons: [{ label: '✅ 출석 체크', style: 'success', action: 'attend', id: 'attend-btn' }] }]
               },
@@ -1024,7 +1055,7 @@
             ]
           },
           {
-            id: 'lounge', type: 'text', name: '자유-라운지', badge: '👥 멤버', created: '2026. 12. 10.',
+            id: 'lounge', type: 'text', name: '💬ㅣ자유-라운지', badge: '👥 멤버', created: '2026. 12. 10.',
             topic: '서로 응원 · 잡담 환영',
             messages: [
               { a: 'nayeon', t: '오늘 오후 8:30', c: '다들 오늘 얼마나 하셨어요?' },
@@ -1038,9 +1069,9 @@
         ]
       },
       {
-        id: 'library', name: '📚 자료·Q&A', channels: [
+        id: 'library', name: '─── ▍자료·Q&A ───', channels: [
           {
-            id: 'qna', type: 'forum', name: '질문-게시판', badge: '👥 멤버', created: '2026. 12. 10.', unread: true,
+            id: 'qna', type: 'forum', name: '❓ㅣ질문-게시판', badge: '👥 멤버', created: '2026. 12. 10.', unread: true,
             topic: '공부 · 작업 질문은 여기 · 해결되면 해결됨 태그를 붙여 주세요',
             posts: [
               {
@@ -1100,7 +1131,7 @@
             ]
           },
           {
-            id: 'archive', type: 'text', name: '자료-아카이브', badge: '👥 멤버', created: '2026. 12. 10.',
+            id: 'archive', type: 'text', name: '📁ㅣ자료-아카이브', badge: '👥 멤버', created: '2026. 12. 10.',
             topic: '템플릿 · 정리본 · 참고 자료 공유방',
             messages: [
               {
@@ -1130,30 +1161,31 @@
         ]
       },
       {
-        id: 'rooms', name: '🤫 스터디룸', channels: [
-          { id: 'v_focus', type: 'voice', name: '집중 스터디룸 1', badge: '👥 멤버', topic: '마이크 없이 조용히 함께 공부하는 방', limit: 6, members: ['doyun', 'yujin', 'siwoo'], speaking: [], quiet: true, created: '2026. 12. 10.' },
-          { id: 'v_feedback', type: 'voice', name: '피드백·화면공유', badge: '👥 멤버', topic: '화면 공유 · 발표 피드백용 음성방', limit: 8, members: ['seoyeon', 'junseo', 'harin', 'nayeon'], speaking: ['seoyeon', 'junseo'], screen: 'seoyeon', created: '2026. 12. 10.', soundboard: ['짜잔', '박수', '띠링'] },
-          { id: 'v_create', type: 'voice', creator: true, name: '개인 작업실 만들기', topic: '입장하면 내 작업실 음성방이 만들어져요' }
+        id: 'rooms', name: '─── ▍스터디룸 ───', channels: [
+          { id: 'v_focus', type: 'voice', name: '🎧ㅣ집중-스터디룸 1', badge: '👥 멤버', topic: '마이크 없이 조용히 함께 공부하는 방', limit: 6, members: ['doyun', 'yujin', 'siwoo'], speaking: [], quiet: true, created: '2026. 12. 10.' },
+          { id: 'v_feedback', type: 'voice', name: '🖥️ㅣ피드백-화면공유', badge: '👥 멤버', topic: '화면 공유 · 발표 피드백용 음성방', limit: 8, members: ['seoyeon', 'junseo', 'harin', 'nayeon'], speaking: ['seoyeon', 'junseo'], screen: 'seoyeon', created: '2026. 12. 10.', soundboard: ['짜잔', '박수', '띠링'] },
+          { id: 'v_create', type: 'voice', creator: true, name: '➕ㅣ개인-작업실', topic: '입장하면 내 작업실 음성방이 만들어져요' }
         ]
       }
     ],
     structure: {
       size: '15~80명', fit: '스터디 · 프로젝트 · 취업 크루', keyword: '스터디방',
       channels: '카테고리 4개 · 채널 9개',
+      setup: ['마냥 출석 체크', 'Carl-bot 주제 투표', '질문/해결됨 Q&A', 'TempVoice 개인 작업실', '자료 아카이브'],
       roles: [
         { name: '리더', color: '#57f287', desc: '1명 · 일정 · 공지' },
         { name: '운영팀', color: '#1abc9c', desc: '질문 답변 · 자료 정리' },
         { name: '멤버', color: '#4e9cf5', desc: '인증 · 질문 · 스터디룸 이용' },
-        { name: '봇', color: '#949ba4', desc: '출석봇 · 투표봇 · TempVoice' }
+        { name: '봇', color: '#949ba4', desc: '마냥 · Carl-bot · TempVoice' }
       ],
       zones: [
-        { icon: '🌐', label: '전체 공개', tone: 'open', desc: '이용-안내 · 공지·투표 · 오늘의-목표 · 자유-라운지' },
-        { icon: '📚', label: '멤버 공개', tone: 'open', desc: '질문-게시판 (질문 / 해결됨 태그) · 자료-아카이브' },
-        { icon: '🤫', label: '스터디룸', tone: 'lock', desc: '집중 스터디룸 1 (마이크 없음) · 피드백·화면공유 · 개인 작업실' }
+        { icon: '🌐', label: '전체 공개', tone: 'open', desc: '📖ㅣ이용-안내 · 🗳️ㅣ공지-투표 · ✅ㅣ오늘의-목표 · 💬ㅣ자유-라운지' },
+        { icon: '📚', label: '멤버 공개', tone: 'open', desc: '❓ㅣ질문-게시판 (질문 / 해결됨 태그) · 📁ㅣ자료-아카이브' },
+        { icon: '🤫', label: '스터디룸', tone: 'lock', desc: '🎧ㅣ집중-스터디룸 1 (마이크 없음) · 🖥️ㅣ피드백-화면공유 · ➕ㅣ개인-작업실' }
       ],
       bots: [
-        { name: '출석봇', color: '#23a55a', desc: '출석 체크 · 연속 출석 랭킹' },
-        { name: '투표봇', color: '#5865f2', desc: '주제 투표 · 마감 시간 안내' },
+        { name: '마냥', color: '#23a55a', desc: '출석 체크 · 출석 순위 (공개 무료 봇)' },
+        { name: 'Carl-bot', color: '#5865f2', desc: '주제 투표 · 역할 선택' },
         { name: 'TempVoice', color: '#1abc9c', desc: '개인 작업실 음성방 자동 생성' }
       ],
       points: ['포럼형 Q&A 게시판 — 질문 / 해결됨 태그', '공지·투표로 다음 스터디 주제를 다 같이 결정', '출석 체크 + 조용한 집중 스터디룸']

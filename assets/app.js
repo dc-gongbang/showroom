@@ -29,6 +29,7 @@
     voiceMuted: false,
     voiceDeaf: false,
     screenShare: false,
+    before: false,
     modal: null
   };
   let speakerSlot = 0;
@@ -51,15 +52,33 @@
   const toastRoot = $('toastRoot');
   const noticeRoot = $('noticeRoot');
   const kakaoFab = document.querySelector('.kakao-fab');
+  const priceFab = document.querySelector('.price-fab');
+  const composer = $('composer');
+  const setupStrip = $('setupStrip');
 
   /* ---------------- utils ---------------- */
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
+  /* 채널 언급({{c|이름}})을 지금 컨셉의 실제 채널명(이모지·구분선 포함)으로 바꿔 준다 */
+  function resolveChannelName(name, voiceOnly) {
+    const cp = currentConcept();
+    const norm = (s) => String(s).replace(/[\s\-_·]/g, '');
+    const key = norm(name);
+    if (!key) return name;
+    for (const cat of cp.categories) {
+      for (const ch of cat.channels) {
+        if (voiceOnly ? ch.type !== 'voice' : ch.type === 'voice') continue;
+        const n = norm(ch.name);
+        if (n === key || n.endsWith(key)) return ch.name;
+      }
+    }
+    return name;
+  }
   function md(text) {
     let t = esc(text);
-    t = t.replace(/\{\{c\|([^}]+)\}\}/g, (_, n) => '<span class="mention">#' + n + '</span>');
-    t = t.replace(/\{\{v\|([^}]+)\}\}/g, (_, n) => '<span class="mention">🔊 ' + n + '</span>');
+    t = t.replace(/\{\{c\|([^}]+)\}\}/g, (_, n) => '<span class="mention">#' + resolveChannelName(n, false) + '</span>');
+    t = t.replace(/\{\{v\|([^}]+)\}\}/g, (_, n) => { const rn = resolveChannelName(n, true); return '<span class="mention">' + (rn.indexOf('🔊') === 0 ? rn : '🔊 ' + rn) + '</span>'; });
     t = t.replace(/\{\{u\|([^}]+)\}\}/g, (_, n) => '<span class="mention">@' + n + '</span>');
     t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
     t = t.replace(/`([^`]+)`/g, '<code>$1</code>');
@@ -314,6 +333,7 @@
       '<button class="hd-icon hd-members' + (membersVisible() ? ' active' : '') + '" type="button" data-action="members" aria-label="멤버 목록 ' + (membersVisible() ? '숨기기' : '보기') + '" aria-pressed="' + membersVisible() + '"><svg class="ic"><use href="#i-members"/></svg></button>' +
       '<button class="hd-icon hd-d" type="button" data-action="toast" data-toast="받은 편지함이 열립니다" aria-label="받은 편지함"><svg class="ic"><use href="#i-inbox"/></svg></button>' +
       '<button class="hd-icon hd-d" type="button" data-action="toast" data-toast="도움말이 열립니다" aria-label="도움말"><svg class="ic"><use href="#i-help"/></svg></button>';
+    if (composer) composer.classList.remove('before');
     const phShort = $('compPhShort');
     if (phShort) phShort.textContent = '#' + ch.name + '에 메시지 보내기';
   }
@@ -508,7 +528,7 @@
         '<span class="poll-lbl">' + (me ? checkSvg('pcheck') : '') + esc(o.label) + '</span>' +
         '<span class="poll-cnt">' + votes[i] + '표 · ' + pct + '%</span></button>';
     }).join('') + '</div>';
-    const foot = '투표봇 · 12월 28일 밤 12시 마감 · ' + total + '명 참여 중' + (state.pollMe !== null ? ' · 내 선택: ' + e.options[state.pollMe].label : '');
+    const foot = 'Carl-bot · 12월 28일 밤 12시 마감 · ' + total + '명 참여 중' + (state.pollMe !== null ? ' · 내 선택: ' + e.options[state.pollMe].label : '');
     return embedShell(e, html, { footerText: foot });
   }
 
@@ -617,7 +637,7 @@
     const list = (ch.members || []).map((id) => getMember(cp, id));
     const sp = voiceSpeakers(ch);
     const limit = ch.limit ? '정원 ' + ch.limit + '명' : '자유 입원';
-    let html = '<div class="vs-center"><div class="vs-head"><div class="vs-title">🔊 ' + esc(ch.name) + '</div>' +
+    let html = '<div class="vs-center"><div class="vs-head"><div class="vs-title">' + (ch.name.indexOf('🔊') === 0 ? '' : '🔊 ') + esc(ch.name) + '</div>' +
       '<div class="vs-sub">' + list.length + '명 접속 중 · ' + esc(limit) + ' · ' + esc(ch.topic || '') + '</div></div>';
     if (!list.length) {
       html += '<div class="vs-tiles"><div class="vs-note" style="margin-top:20px">아직 아무도 없어요. 들어가면 첫 번째로 연결됩니다 (데모).</div></div>';
@@ -689,7 +709,167 @@
     applySpeaking();
   }
 
+  /* ---------------- 세팅 전/후 비교 (Before / After) ---------------- */
+  const BEFORE = {
+    server: '내 서버',
+    categories: [
+      { name: '텍스트 채널', channels: [{ id: 'b_general', name: '일반' }, { id: 'b_free', name: '자유' }, { id: 'b_noise', name: '잡담' }] },
+      { name: '음성 채널', channels: [{ id: 'b_voice', name: '음성', voice: true }] }
+    ],
+    members: [
+      { id: 'b1', name: 'ㅇㅇ', tone: 0, status: 'online' },
+      { id: 'b2', name: 'guest_4821', tone: 6, status: 'idle' },
+      { id: 'b3', name: '새로온사람', tone: 3, status: 'online' }
+    ],
+    messages: [
+      { a: 'b1', t: '2026.12.14. 오후 8:02', c: '이거 초대한 거 맞음?' },
+      { a: 'b2', t: '2026.12.14. 오후 8:04', c: '초대 링크가 만료됐다고 뜨는데' },
+      { a: 'b1', t: '2026.12.14. 오후 8:05', c: '아 몰라 그냥 쓰자' },
+      { a: 'b3', t: '2026.12.14. 오후 8:31', c: '여기 규칙 같은 거 없어요?' },
+      { a: 'b1', t: '2026.12.14. 오후 8:33', c: '없음 ㅋㅋ 알아서 하셈' },
+      { sys: true, c: '새로온사람 님이 서버를 떠났어요.' }
+    ]
+  };
+  const BEFORE_MISSING = ['역할 없음', '봇 없음', '안내문 없음', '권한 정리 없음', '이모지 없음'];
+
+  function renderSetupStrip() {
+    if (!setupStrip) return;
+    const cp = currentConcept();
+    const b = state.before;
+    const chips = b
+      ? BEFORE_MISSING.map((t) => '<span class="ss-chip no"><svg class="ic"><use href="#i-close"/></svg>' + esc(t) + '</span>').join('')
+      : (cp.structure.setup || []).map((t) => '<span class="ss-chip ok"><svg class="ic"><use href="#i-check"/></svg>' + esc(t) + '</span>').join('');
+    setupStrip.classList.toggle('is-before', b);
+    setupStrip.innerHTML =
+      '<button class="ss-toggle' + (b ? ' on' : '') + '" type="button" data-action="toggle-before" aria-pressed="' + b + '">' +
+        '<span class="ss-sw" aria-hidden="true"><i></i></span>' +
+        '<span class="ss-toggle-lbl">' + (b ? '세팅 후 보기' : '전/후 비교') + '</span>' +
+      '</button>' +
+      '<span class="ss-state ' + (b ? 'before' : 'after') + '">' + (b ? '세팅 전 · 기본 서버' : '세팅 후 · ' + esc(cp.serverName)) + '</span>' +
+      '<div class="ss-chips">' + chips + '</div>';
+    const baBtn = $('baBtn');
+    if (baBtn) {
+      baBtn.classList.toggle('on', b);
+      baBtn.setAttribute('aria-pressed', String(b));
+      const lbl = baBtn.querySelector('.ba-label');
+      if (lbl) lbl.textContent = b ? '세팅 후 보기' : '전/후 비교';
+    }
+  }
+
+  function beforeMembers() { return [ME].concat(BEFORE.members); }
+
+  function beforeHeader() {
+    const online = beforeMembers().filter((m) => m.status !== 'offline').length;
+    chatHeader.innerHTML =
+      '<button class="hd-icon hd-menu" type="button" data-action="menu" aria-label="채널 목록 열기"><svg class="ic"><use href="#i-back"/></svg></button>' +
+      '<svg class="ic hd-hash"><use href="#i-hash"/></svg>' +
+      '<div class="hd-main"><div class="hd-top"><span class="hd-name">일반</span><svg class="ic hd-chev"><use href="#i-chev-right"/></svg></div>' +
+      '<div class="hd-sub"><span class="hd-on" aria-hidden="true"></span>' + online + '명 온라인</div></div>' +
+      '<div class="hd-spacer"></div>' +
+      '<button class="hd-icon hd-ms" type="button" data-action="toast" data-toast="검색은 데모에서 지원하지 않아요" aria-label="검색"><svg class="ic"><use href="#i-search"/></svg></button>' +
+      '<button class="hd-icon hd-members' + (membersVisible() ? ' active' : '') + '" type="button" data-action="members" aria-label="멤버 목록 ' + (membersVisible() ? '숨기기' : '보기') + '" aria-pressed="' + membersVisible() + '"><svg class="ic"><use href="#i-members"/></svg></button>';
+  }
+
+  function renderBefore() {
+    const b = BEFORE;
+    sbServer.innerHTML = '<span class="sb-server-name">' + esc(b.server) + '</span><svg class="ic"><use href="#i-chev-right"/></svg>';
+    channelList.innerHTML = b.categories.map((cat) => (
+      '<div class="cat">' +
+        '<div class="cat-btn static"><svg class="ic"><use href="#i-chev-down"/></svg><span class="cat-name">' + esc(cat.name) + '</span></div>' +
+        '<div class="cat-ch">' + cat.channels.map((ch) => (
+          '<div class="ch-row before-row' + (ch.id === 'b_general' ? ' on' : '') + '">' +
+            '<svg class="ic ch-ic"><use href="#' + (ch.voice ? 'i-volume' : 'i-hash') + '"/></svg>' +
+            '<span class="ch-name">' + esc(ch.name) + '</span></div>'
+        )).join('') + '</div></div>'
+    )).join('');
+    renderUserPanel();
+    beforeHeader();
+    voiceStage.classList.add('hidden');
+    chatScroll.classList.remove('hidden');
+    const memMap = {};
+    beforeMembers().forEach((m) => { memMap[m.id] = m; });
+    let html = '<div class="date-sep"><span>2026년 12월 14일</span></div>';
+    html += '<div class="msg-sys plain"><svg class="ic"><use href="#i-plus"/></svg><span>ㅇㅇ 님이 서버를 만들었어요</span></div>';
+    html += b.messages.map((m) => {
+      if (m.sys) return '<div class="msg-sys"><svg class="ic"><use href="#i-close"/></svg><span>' + esc(m.c) + '</span></div>';
+      const a = memMap[m.a];
+      return '<div class="msg before-msg"><div class="msg-av">' + avHTML(a, 40) + '</div><div class="msg-body">' +
+        '<div class="msg-head"><span class="mh-name" style="color:#b5bac1">' + esc(a.name) + '</span><span class="mh-time">' + esc(m.t) + '</span></div>' +
+        '<div class="msg-text">' + esc(m.c) + '</div></div></div>';
+    }).join('');
+    chatScroll.innerHTML = html;
+    chatScroll.scrollTop = 0;
+    membersEl.innerHTML = '<div class="mf-head">멤버 <b>— ' + beforeMembers().length + '</b></div>' + beforeMembers().map((m) => (
+      '<div class="mf-row">' + avHTML(m, 32, { dot: true }) + '<div class="mf-info"><div class="mf-name" style="color:#b5bac1">' + esc(m.name) + '</div></div></div>'
+    )).join('');
+    if (composer) {
+      composer.classList.add('before');
+      const ph = $('compPhShort');
+      if (ph) ph.textContent = '메시지 보내기';
+    }
+  }
+
   /* ---------------- modal ---------------- */
+  const PRICE_PLANS = [
+    {
+      id: 'LITE', name: 'LITE', price: '25,000',
+      desc: '가볍게 정리만 하고 싶을 때',
+      items: ['기본 채널 · 카테고리 · 역할 정리', '안내문 기본 세팅']
+    },
+    {
+      id: 'STANDARD', name: 'STANDARD', price: '49,000',
+      desc: '권한 분리 + 봇 + 안내문까지 한 번에',
+      items: ['LITE 포함 — 채널 · 역할 정리', '권한 분리 (게스트 / 일반 / 운영진)', '핵심 봇 연동 — TempVoice · 노래·전적·보안 등 무료 공개 봇', '환영 · 규칙 · 티켓 임베드', '수정 2회']
+    },
+    {
+      id: 'DELUXE', name: 'DELUXE', price: '59,000', rec: true,
+      desc: 'STANDARD 전부 + 1만 원에 5가지 추가',
+      items: ['STANDARD 전부 포함'],
+      plus: {
+        title: '+10,000원에 5가지 추가',
+        items: ['① 커스텀 이모지 10~12종', '② 운영진 관리 가이드', '③ 봇 잡음 정리', '④ 수정 2회 → 3회', '⑤ 7일 무료 A/S']
+      }
+    }
+  ];
+  const PRICE_STEPS = [
+    ['상담', '오픈카톡'],
+    ['서버 제작', '당일~1일'],
+    ['구경 · 수정 확인', '작업물 먼저 확인'],
+    ['입금 후 권한 이전', '후불 안전거래']
+  ];
+
+  function priceHTML() {
+    const plans = PRICE_PLANS.map((p) => (
+      '<div class="plan' + (p.rec ? ' rec' : '') + '">' +
+        (p.rec ? '<span class="plan-badge">추천</span>' : '') +
+        '<div class="plan-top"><span class="plan-name">' + p.name + '</span><span class="plan-price">' + p.price + '<small>원</small></span></div>' +
+        '<div class="plan-desc">' + esc(p.desc) + '</div>' +
+        '<ul class="plan-list">' + p.items.map((t) => '<li>' + checkSvg('plk') + '<span>' + esc(t) + '</span></li>').join('') + '</ul>' +
+        (p.plus ? '<div class="plan-plus"><b>' + esc(p.plus.title) + '</b>' + p.plus.items.map((t) => '<div>' + esc(t) + '</div>').join('') + '</div>' : '') +
+        '<a class="plan-cta" href="' + KAKAO + '" target="_blank" rel="noopener" data-kakao="plan-' + p.id + '">이 플랜으로 카톡 문의 →</a>' +
+      '</div>'
+    )).join('');
+    const steps = PRICE_STEPS.map((s, i) => (
+      '<div class="pr-step"><span class="pr-num">' + (i + 1) + '</span><span class="pr-step-main">' + esc(s[0]) + '</span><span class="pr-step-sub">' + esc(s[1]) + '</span></div>' +
+      (i < PRICE_STEPS.length - 1 ? '<span class="pr-arrow" aria-hidden="true">→</span>' : '')
+    )).join('');
+    return '<div class="modal-ov" data-ov="1">' +
+      '<div class="price-card" role="dialog" aria-modal="true" aria-label="가격 · 작업 범위 안내">' +
+      '<div class="pr-head"><div class="pr-head-top">' +
+      '<div class="pr-logo"><svg class="ic"><use href="#i-tag"/></svg></div>' +
+      '<div><div class="pr-title">가격 · 작업 범위 안내</div><div class="pr-sub">정찰제 3단계 · 상담은 오픈카톡 1:1</div></div>' +
+      '</div><button class="pr-close" type="button" data-action="close-modal" aria-label="닫기"><svg class="ic"><use href="#i-close"/></svg></button></div>' +
+      '<div class="pr-body">' +
+      '<div class="pr-plans">' + plans + '</div>' +
+      '<div class="pr-flow"><div class="pr-flow-title">진행 방식</div><div class="pr-steps">' + steps + '</div>' +
+      '<div class="pr-flow-note">작업물을 먼저 눈으로 확인하고 수정까지 마친 뒤 입금 → 입금 확인 후 서버 권한을 넘겨드립니다.</div></div>' +
+      '<div class="pr-note">※ 기존 검증된 무료 봇 연동 기준이며, 자체 개발 봇·서버 부스트 유료 기능은 포함되지 않습니다.</div>' +
+      '</div>' +
+      '<div class="pr-foot"><a class="pr-cta" href="' + KAKAO + '" target="_blank" rel="noopener" data-kakao="price"><svg class="ic"><use href="#i-chat"/></svg>카톡 1:1로 상담하기</a>' +
+      '<span class="pr-foot-hint">플랜 이름만 말해 주시면 바로 시작해요</span></div>' +
+      '</div></div>';
+  }
+
   function structureHTML(cp) {
     const s = cp.structure;
     return '<div class="modal-ov" data-ov="1">' +
@@ -704,6 +884,7 @@
       '<div class="str-fact"><span>이용 키워드</span><b>' + esc(s.keyword) + '</b></div>' +
       '<div class="str-fact"><span>채널 구성</span><b>' + esc(s.channels) + '</b></div>' +
       '</div>' +
+      '<div class="str-setup">' + (s.setup || []).map((t) => '<span class="str-setup-chip">' + checkSvg() + '<span>' + esc(t) + '</span></span>').join('') + '</div>' +
       '<div class="str-sec"><h3>역할 단계 <em>위에서부터 권한이 달라요</em></h3><div class="str-roles">' +
       s.roles.map((r) => '<div class="str-role" style="--rc:' + r.color + '"><span class="str-role-dot"></span><div style="min-width:0"><div class="str-role-n">' + esc(r.name) + '</div><div class="str-role-d">' + esc(r.desc) + '</div></div></div>').join('') +
       '</div></div>' +
@@ -742,6 +923,7 @@
   function renderModal() {
     if (!state.modal) { modalRoot.classList.remove('open'); modalRoot.innerHTML = ''; return; }
     if (state.modal === 'structure') modalRoot.innerHTML = structureHTML(currentConcept());
+    else if (state.modal === 'price') modalRoot.innerHTML = priceHTML();
     else if (state.modal === 'ticket') modalRoot.innerHTML = ticketHTML();
     modalRoot.classList.add('open');
     if (state.modal === 'ticket') {
@@ -757,7 +939,7 @@
 
   /* ---------------- 진입 안내 모달 ---------------- */
   function setBackgroundInert(on) {
-    [appEl, kakaoFab].forEach((el) => {
+    [appEl, kakaoFab, priceFab].forEach((el) => {
       if (!el) return;
       if (on) el.setAttribute('inert', ''); else el.removeAttribute('inert');
     });
@@ -786,6 +968,8 @@
     applyDrawer();
     renderTabs();
     renderRail();
+    renderSetupStrip();
+    if (state.before) { renderBefore(); return; }
     renderSidebar();
     renderUserPanel();
     renderHeader();
@@ -877,7 +1061,7 @@
         {
           a: 'bot_ticket', t: '방금',
           embed: {
-            color: '#57f287', author: { name: '티켓봇', bot: true, tone: 5, initial: '티' },
+            color: '#57f287', author: { name: 'Ticket Tool', bot: true, tone: 5, initial: 'T' },
             title: '✅ 티켓이 열렸어요',
             desc: '**' + subject + '**\n' + body,
             fields: [
@@ -885,7 +1069,7 @@
               { name: '접수', value: '오늘 오후 9:12', inline: true },
               { name: '담당', value: '라임 (모더레이터)', inline: true }
             ],
-            footer: { text: '티켓봇 · 해결되면 아래 버튼으로 닫아 주세요' }
+            footer: { text: 'Ticket Tool · 해결되면 아래 버튼으로 닫아 주세요' }
           },
           components: [{ type: 'buttons', buttons: [{ label: '🔒 티켓 닫기', style: 'danger', toast: '티켓을 닫는 중입니다' }] }]
         },
@@ -937,10 +1121,12 @@
         state.membersClosed = !state.membersClosed;
       }
       applyDrawer();
-      renderHeader();
+      if (state.before) beforeHeader(); else renderHeader();
       return;
     }
     if (action === 'scrim') { closeDrawers(); return; }
+    if (action === 'toggle-before') { state.before = !state.before; closeDrawers(); renderAll({ top: true }); return; }
+    if (action === 'open-price') { state.modal = 'price'; renderModal(); return; }
     if (action === 'structure') { state.modal = 'structure'; renderModal(); return; }
     if (action === 'close-modal') { closeModal(); return; }
     if (action === 'copy-concept') {
