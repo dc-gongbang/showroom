@@ -1335,3 +1335,144 @@ body.modal-open .toast-root { top: 16px; bottom: auto; }
   .tb-price .tb-btn-label { display: inline; }
   .tb-price .tb-price-short { display: none; }
 }
+
+/* =========================================================
+   v4 — 5컨셉 개편: diff 코드블록 · 타임스탬프 · 스티키 양식 · 슬로우 모드
+   · 포럼 갤러리 뷰 · 익명 건의 찬반 투표 · 상단 5탭
+   ========================================================= */
+/* -# 서브텍스트 / <t:...:R> 타임스탬프 */
+.md-sub { display: inline-block; font-size: 12.5px; line-height: 1.4; color: #8f959e; }
+.dts { color: #c3caff; font-weight: 700; white-space: nowrap; }
+
+/* ```diff 코드블록 (초록 + / 빨강 -) */
+.md-pre {
+  margin: 6px 0 0; padding: 8px 10px; border-radius: 6px; background: #0c0d0f;
+  border: 1px solid #1e2025; overflow-x: auto; max-width: 100%;
+  font-family: 'Pretendard Variable', Pretendard, ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 12.5px; line-height: 1.55; white-space: pre; color: #d7dae0;
+  -webkit-overflow-scrolling: touch;
+}
+.md-pre code { display: block; background: none; padding: 0; font: inherit; color: inherit; white-space: inherit; }
+.md-pre .dl { display: block; padding: 1px 6px; margin: 1px -6px; border-radius: 3px; white-space: pre-wrap; word-break: break-word; }
+.md-pre .dl.add { background: rgba(46,160,67,.22); color: #8ff0a4; box-shadow: inset 3px 0 0 #2ea043; }
+.md-pre .dl.del { background: rgba(248,81,73,.18); color: #ffa198; box-shadow: inset 3px 0 0 #f85149; }
+.md-pre .dl.hunk { color: #79c0ff; }
+.field-val .md-pre, .emb-desc .md-pre { margin-top: 6px; }
+
+/* 슬로우 모드 안내 */
+.ch-slow {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 4px 16px 2px;
+  padding: 7px 10px; border-radius: 8px; background: rgba(240,178,50,.08);
+  box-shadow: inset 0 0 0 1px rgba(240,178,50,.28); color: #ffe08a; font-size: 12.5px;
+}
+.ch-slow b { font-weight: 800; }
+.ch-slow em { font-style: normal; color: #c9b98a; font-size: 12px; }
+
+/* 스티키 고정 양식 */
+.sticky-box {
+  margin: 4px 16px 8px; border-radius: 9px; background: #131418;
+  border: 1px solid #262932; box-shadow: 0 0 0 1px rgba(88,101,242,.16), 0 6px 18px rgba(0,0,0,.25);
+  overflow: hidden;
+}
+.sticky-hd {
+  display: flex; align-items: center; gap: 6px; padding: 8px 11px;
+  background: rgba(88,101,242,.14); color: #c9d0ff; font-size: 12.5px; font-weight: 800;
+}
+.sticky-hd .ic { width: 14px; height: 14px; }
+.sticky-tpl {
+  margin: 0; padding: 10px 12px; font-family: inherit; font-size: 13px; line-height: 1.6;
+  color: #dfe2e8; white-space: pre-wrap; word-break: break-word; background: transparent;
+}
+.sticky-ft { padding: 0 12px 10px; font-size: 12.5px; color: #9aa0a9; line-height: 1.45; }
+.sticky-ft .md-sub { font-size: 12px; }
+
+/* 포럼 갤러리 뷰 */
+.forum-view-tag {
+  display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 999px;
+  background: rgba(88,101,242,.16); box-shadow: inset 0 0 0 1px rgba(88,101,242,.4);
+  color: #c9d0ff; font-size: 11.5px; font-weight: 800; white-space: nowrap;
+}
+.forum-list.gallery {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; align-items: stretch;
+}
+.forum-list.gallery .forum-card.gcard {
+  display: flex; flex-direction: column; padding: 0; overflow: hidden; height: 100%; min-width: 0;
+  border-radius: 10px; background: #141518; border: 1px solid #1e2026;
+}
+.forum-list.gallery .gcard-thumb {
+  display: block; width: 100%; aspect-ratio: 16 / 10; background: #1c1e23;
+  overflow: hidden; flex: none;
+}
+.forum-list.gallery .gcard-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .25s ease; }
+.forum-list.gallery .gcard:hover .gcard-thumb img { transform: scale(1.04); }
+.forum-list.gallery .gcard-body { display: flex; flex-direction: column; gap: 0; padding: 9px 11px 6px; flex: 1; min-width: 0; }
+.forum-list.gallery .gcard-body .fc-title { font-size: 14.5px; margin-top: 0; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.forum-list.gallery .gcard-body .fc-snip { font-size: 12.5px; margin-top: 4px; -webkit-line-clamp: 2; }
+.forum-list.gallery .gcard-body .fc-bottom { margin-top: 8px; gap: 5px; }
+.forum-list.gallery .tag { height: 20px; padding: 0 6px; font-size: 10.5px; }
+.forum-list.gallery .fc-stat { font-size: 11.5px; gap: 3px; }
+.forum-list.gallery .fc-stat .ic { width: 13px; height: 13px; }
+.forum-list.gallery .gcard-meta {
+  display: flex; align-items: center; gap: 5px; padding: 6px 11px 9px;
+  font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden;
+}
+.forum-list.gallery .gcard-meta .fc-author { overflow: hidden; text-overflow: ellipsis; }
+
+/* 익명 건의 찬반 투표 (PickGuard) */
+.vote-box { margin-top: 10px; }
+.vote-bar { height: 8px; border-radius: 999px; background: rgba(242,63,67,.32); overflow: hidden; }
+.vote-up { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #23a55a, #57f287); transition: width .3s ease; }
+.vote-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-top: 7px; font-size: 13px; color: #b5bac1; }
+.vote-meta b { color: #f2f3f5; font-size: 14px; }
+.vote-up-c { color: #8fe3b0; }
+.vote-dn-c { color: #ffa3a5; }
+.vote-pc { margin-left: auto; font-size: 12px; color: var(--muted); }
+.vote-status { margin-top: 8px; }
+.vs { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 6px; font-size: 12.5px; font-weight: 800; line-height: 1.35; }
+.vs.accepted { background: rgba(35,165,90,.18); color: #8fe3b0; box-shadow: inset 0 0 0 1px rgba(35,165,90,.4); }
+.vs.rejected { background: rgba(242,63,67,.16); color: #ffa3a5; box-shadow: inset 0 0 0 1px rgba(242,63,67,.38); }
+.vs.review { background: rgba(240,178,50,.14); color: #ffd37a; box-shadow: inset 0 0 0 1px rgba(240,178,50,.36); }
+
+/* 상단 5탭 — 모바일에서도 가로 스크롤 0으로 한 줄에 */
+@media (max-width: 960px) {
+  #structureBtn { display: none; }
+  .tb-tabs { gap: 1px; }
+  .tb-tab { padding: 0 5px; font-size: 11px; gap: 2px; }
+  .tb-tab .tb-dot { display: none; }
+  .tb-price { padding: 0 6px; gap: 2px; font-size: 11px; }
+  .tb-price .ic { width: 13px; height: 13px; }
+  .tb-kakao { padding: 0 7px; gap: 3px; }
+  .calc-cc { padding: 0 9px; font-size: 11.5px; gap: 4px; }
+  .calc-cc .cc-dot { width: 7px; height: 7px; }
+  .forum-list.gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 8px 10px; }
+  .forum-list.gallery .gcard-body { padding: 8px 9px 5px; }
+  .forum-list.gallery .gcard-body .fc-title { font-size: 13px; }
+  .forum-list.gallery .gcard-body .fc-snip { font-size: 11.5px; }
+  .forum-list.gallery .gcard-meta { padding: 5px 9px 8px; font-size: 11px; }
+  .forum-list.gallery .gcard-meta > span:nth-child(n+3) { display: none; }
+  .ch-slow { margin: 4px 12px 2px; }
+  .sticky-box { margin: 4px 12px 8px; }
+  .sticky-tpl { font-size: 12.5px; }
+  .md-pre { font-size: 12px; }
+}
+@media (max-width: 380px) {
+  .tb-tab { padding: 0 4px; font-size: 10.5px; }
+  .tb-price { padding: 0 5px; font-size: 10.5px; }
+  .tb-kakao { padding: 0 5px; font-size: 11px; }
+}
+
+/* 노트북 폭(961~1240px)에서는 5탭이 한 줄에 들어가도록 라벨을 짧게 */
+@media (min-width: 961px) and (max-width: 1240px) {
+  .tb-sub, .tb-sep { display: none; }
+  .tb-tabs { gap: 2px; }
+  .tb-tab { padding: 0 7px; font-size: 11.5px; gap: 3px; }
+  .tb-tab .t-full { display: none; }
+  .tb-tab .t-short { display: inline; }
+  .tb-tab .tb-dot { display: none; }
+  .tb-btn { padding: 0 8px; }
+  .tb-ba .ba-label { display: none; }
+  .tb-structure .tb-btn-label { display: none; }
+  .tb-kakao { padding: 0 9px; }
+  .tb-kakao .k-long { display: none; }
+  .tb-kakao .k-short { display: inline; }
+}

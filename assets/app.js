@@ -10,7 +10,7 @@
   CONCEPTS.forEach((c) => { byId[c.id] = c; });
 
   const state = {
-    concept: 'clan',
+    concept: 'rank',
     channel: {},
     forumPost: {},
     collapsed: {},
@@ -31,7 +31,9 @@
     screenShare: false,
     before: false,
     modal: null,
-    priceTab: 'calc'
+    priceTab: 'calc',
+    votes: {},
+    ticketForm: 'support'
   };
   let speakerSlot = 0;
   const MUSIC_DUR = 257;
@@ -50,10 +52,11 @@
   ];
   const CALC_CAP = 59000;
   const CALC_CC = [
-    { id: 'clan', label: '클랜·길드' },
-    { id: 'azit', label: '지인 아지트' },
-    { id: 'party', label: '게임 파티' },
-    { id: 'study', label: '스터디' }
+    { id: 'rank', label: '랭크전' },
+    { id: 'clanwar', label: '클랜전' },
+    { id: 'recruit', label: '모집' },
+    { id: 'promo', label: '홍보' },
+    { id: 'community', label: '커뮤니티' }
   ];
   const calcOn = {};
   CALC_OPTS.forEach((o) => { calcOn[o.id] = true; });
@@ -116,15 +119,73 @@
     }
     return name;
   }
-  function md(text) {
+  /* Discord 타임스탬프 <t:UNIX:R|f|t|d> — 실시간 상대 시간으로 표시 */
+  function fmtTs(ts, fmt) {
+    const ms = ts * 1000;
+    const d = new Date(ms);
+    const ap = d.getHours() < 12 ? '오전' : '오후';
+    let h = d.getHours() % 12; if (h === 0) h = 12;
+    const hm = ap + ' ' + h + ':' + pad2(d.getMinutes());
+    if (fmt === 't') return hm;
+    if (fmt === 'd') return d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일';
+    if (fmt === 'f') return d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + hm;
+    const diff = ms - Date.now();
+    const abs = Math.abs(diff);
+    const suffix = diff >= 0 ? ' 후' : ' 전';
+    if (abs < 45000) return '곧';
+    const mins = Math.round(abs / 60000);
+    if (mins < 60) return mins + '분' + suffix;
+    const hrs = Math.round(abs / 3600000);
+    if (hrs < 24) return hrs + '시간' + suffix;
+    return Math.round(abs / 86400000) + '일' + suffix;
+  }
+  function tsHTML(ts, fmt) {
+    const f = fmt || 'f';
+    return '<span class="dts" data-ts="' + ts + '" data-fmt="' + f + '">' + fmtTs(+ts, f) + '</span>';
+  }
+  function hydrateTimestamps() {
+    document.querySelectorAll('.dts').forEach((el) => {
+      el.textContent = fmtTs(+el.dataset.ts, el.dataset.fmt || 'f');
+    });
+  }
+  function mdCode(code, lang) {
+    const isDiff = lang === 'diff';
+    const lines = code.replace(/^\n+|\n+$/g, '').split('\n');
+    return '<pre class="md-pre' + (isDiff ? ' diff' : '') + '"><code>' + lines.map((ln) => {
+      let cls = '';
+      if (isDiff && ln.charAt(0) === '+') cls = ' add';
+      else if (isDiff && ln.charAt(0) === '-') cls = ' del';
+      else if (isDiff && ln.charAt(0) === '@') cls = ' hunk';
+      return '<span class="dl' + cls + '">' + (esc(ln) || '&nbsp;') + '</span>';
+    }).join('\n') + '</code></pre>';
+  }
+  function inlineMd(text) {
     let t = esc(text);
+    /* -# 주석(서브텍스트) */
+    t = t.replace(/(^|\n)-# ([^\n]*)/g, (_, p, s) => p + '\u0000S\u0000' + s + '\u0001');
     t = t.replace(/\{\{c\|([^}]+)\}\}/g, (_, n) => '<span class="mention">#' + resolveChannelName(n, false) + '</span>');
     t = t.replace(/\{\{v\|([^}]+)\}\}/g, (_, n) => { const rn = resolveChannelName(n, true); return '<span class="mention">' + (rn.indexOf('🔊') === 0 ? rn : '🔊 ' + rn) + '</span>'; });
     t = t.replace(/\{\{u\|([^}]+)\}\}/g, (_, n) => '<span class="mention">@' + n + '</span>');
     t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
     t = t.replace(/`([^`]+)`/g, '<code>$1</code>');
+    t = t.replace(/&lt;t:(\d+)(?::([Rftd]))?&gt;/g, (_, ts, fmt) => tsHTML(ts, fmt));
     t = t.replace(/\n/g, '<br>');
+    t = t.replace(/\u0000S\u0000/g, '<span class="md-sub">').replace(/\u0001/g, '</span>');
     return t;
+  }
+  function md(text) {
+    const src = String(text == null ? '' : text);
+    if (src.indexOf('```') < 0) return inlineMd(src);
+    const out = [];
+    const re = /```([a-zA-Z]*)\n?([\s\S]*?)```/g;
+    let last = 0, m;
+    while ((m = re.exec(src))) {
+      if (m.index > last) out.push(inlineMd(src.slice(last, m.index)));
+      out.push(mdCode(m[2], m[1]));
+      last = re.lastIndex;
+    }
+    if (last < src.length) out.push(inlineMd(src.slice(last)));
+    return out.join('');
   }
   function fmtTime(sec) {
     const s = Math.max(0, Math.floor(sec));
@@ -133,7 +194,7 @@
   function isMobile() { return window.matchMedia('(max-width: 960px)').matches; }
 
   /* ---------------- time (가상 데모 날짜) ---------------- */
-  const DEMO_TODAY = { clan: '2026-12-21', azit: '2026-12-18', party: '2026-12-15', study: '2026-12-10' };
+  const DEMO_TODAY = { rank: '2026-12-27', clanwar: '2026-12-26', recruit: '2026-12-25', promo: '2026-12-24', community: '2026-12-27' };
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function parseClock(t) {
     const mm = String(t || '').match(/(오전|오후)\s*(\d{1,2}):(\d{2})/);
@@ -167,11 +228,13 @@
   }
   /* 맞춤 견적 체크 상태가 쇼룸 채널을 실시간으로 켜고 끈다 (없는 채널은 자동으로 건너뜀) */
   function isCategoryHidden(cat) {
+    if (cat.opt && !isOpt(cat.opt)) return true;
     if (!isOpt('perm') && cat.id === 'staff') return true;
     if (!isOpt('voice') && cat.id === 'personal') return true;
     return false;
   }
   function isChannelHidden(ch) {
+    if (ch.opt && !isOpt(ch.opt)) return true;
     if (!isOpt('voice') && (ch.creator || ch.personal || ch.id === 'room-set')) return true;
     if (!isOpt('bots') && (ch.id === 'bot-cmd' || ch.id === 'music')) return true;
     if (!isOpt('ticket') && (ch.id === 'join-ticket' || ch.id === 'roles' || ch.id === 'ticket')) return true;
@@ -201,7 +264,8 @@
   function ensureChannel(cp) {
     const vis = visibleChannels(cp);
     if (!vis.some((c) => c.id === state.channel[cp.id])) {
-      const first = vis.find((c) => c.type === 'text') || vis[0];
+      const main = cp.home ? vis.find((c) => c.id === cp.home) : null;
+      const first = main || vis.find((c) => c.type === 'text') || vis[0];
       if (first) state.channel[cp.id] = first.id;
     }
   }
@@ -236,7 +300,7 @@
   function isSoundOpen(cp, ch) {
     if (!(ch.soundboard || []).length) return false;
     if (state.soundOpen[ch.id] !== undefined) return state.soundOpen[ch.id];
-    return cp.id === 'azit' && ch.id === 'v_lounge';
+    return false;
   }
   function hasUnread(cp) {
     return cp.categories.some((cat) => cat.channels.some((ch) => ch.unread));
@@ -295,7 +359,7 @@
     rail.innerHTML =
       '<div class="rail-item">' +
       '<button class="rail-icon home" type="button" data-action="home" aria-label="쇼룸 안내"><svg class="ic"><use href="#i-grid"/></svg></button>' +
-      '<span class="rail-pill"></span><div class="rail-tip">디코 세팅 공방<small>이용별 쇼룸 · 4가지 컨셉</small></div></div>' +
+      '<span class="rail-pill"></span><div class="rail-tip">디코 세팅 공방<small>이용별 쇼룸 · 5가지 컨셉</small></div></div>' +
       '<div class="rail-div"></div>' + items +
       '<div class="rail-div"></div>' +
       '<div class="rail-item"><button class="rail-add" type="button" data-action="rail-add" aria-label="서버 추가"><svg class="ic"><use href="#i-plus"/></svg></button>' +
@@ -461,6 +525,14 @@
       html += '<div class="chat-banner"><svg class="ic"><use href="#i-lock"/></svg>' + esc(ch.banner || '운영진 전용 채널입니다 — 운영진 · 클랜마스터만 볼 수 있어요.') + '</div>';
     }
     html += introBlock(cp, ch);
+    if (ch.slowmode) {
+      html += '<div class="ch-slow"><span class="ch-slow-ic">🐢</span><span><b>슬로우 모드 ' + esc(ch.slowmode) + '</b></span><em>한 번 보내고 다음 메시지까지 ' + esc(ch.slowmode) + ' 기다려요</em></div>';
+    }
+    if (ch.sticky) {
+      html += '<div class="sticky-box"><div class="sticky-hd"><svg class="ic"><use href="#i-pin"/></svg><span>' + esc(ch.sticky.title || '고정된 양식') + '</span></div>' +
+        '<pre class="sticky-tpl">' + esc(ch.sticky.body || '') + '</pre>' +
+        (ch.sticky.note ? '<div class="sticky-ft">' + md(ch.sticky.note) + '</div>' : '') + '</div>';
+    }
     if (ch.messages && ch.messages.length) {
       let prevKey = null;
       const list = ch.messages;
@@ -473,6 +545,7 @@
         if (key !== prevKey) { sep = '<div class="date-sep"><span>' + fmtDayLabel(d) + '</span></div>'; prevKey = key; }
         return sep + renderMessage(cp, ch, m, i, d);
       }).join('');
+      hydrateTimestamps();
     } else {
       html += '<div class="msg-sys">아직 메시지가 없어요. 첫 메시지를 남겨 보세요.</div>';
     }
@@ -557,6 +630,8 @@
     const attrs = ['type="button"', 'class="btn ' + style + (action === 'tv' ? ' tvb' : '') + '"', 'data-action="' + action + '"'];
     if (b.toast) attrs.push('data-toast="' + esc(b.toast) + '"');
     if (b.cmd) attrs.push('data-cmd="' + b.cmd + '"');
+    if (b.id) attrs.push('data-id="' + esc(b.id) + '"');
+    if (b.form) attrs.push('data-form="' + esc(b.form) + '"');
     if (disabled) attrs.push('disabled');
     return '<button ' + attrs.join(' ') + '>' + esc(label) + '</button>';
   }
@@ -580,13 +655,33 @@
     return '<div class="embed' + (opts.wide ? ' wide' : '') + '" style="--ec:' + (e.color || '#5865f2') + '">' +
       '<div class="embed-main">' + bodyHTML +
       (e.image ? '<img class="emb-img" src="' + e.image + '" alt="" loading="lazy">' : '') +
-      (footer ? '<div class="emb-footer">' + esc(footer) + '</div>' : '') +
+      (footer ? '<div class="emb-footer">' + inlineMd(footer) + '</div>' : '') +
       '</div>' + (e.thumb ? '<img class="emb-thumb" src="' + e.thumb + '" alt="">' : '') + '</div>';
+  }
+  /* ---- embed: 익명 건의 찬반 투표 (PickGuard) ---- */
+  function voteEmbed(e) {
+    const me = state.votes[e.id] || null;
+    const up = e.up + (me === 'up' ? 1 : 0);
+    const down = e.down + (me === 'down' ? 1 : 0);
+    const total = up + down;
+    const pct = total ? Math.round(up / total * 100) : 0;
+    let status = '';
+    if (e.status === 'accepted') status = '<span class="vs accepted">✅ 수락 — 반영 완료</span>';
+    else if (e.status === 'rejected') status = '<span class="vs rejected">⛔ 거절' + (e.reason ? ' — ' + esc(e.reason) : '') + '</span>';
+    else status = '<span class="vs review">🟡 검토 중' + (e.need ? ' — 찬성 ' + e.need + '명 넘으면 수락' : '') + '</span>';
+    let html = embedAuthorHTML(e.author) + '<div class="emb-title">' + md(e.title) + '</div>' + (e.desc ? '<div class="emb-desc">' + md(e.desc) + '</div>' : '');
+    html += '<div class="vote-box">' +
+      '<div class="vote-bar"><span class="vote-up" style="width:' + pct + '%"></span></div>' +
+      '<div class="vote-meta"><span class="vote-up-c">👍 찬성 <b>' + up + '</b></span><span class="vote-dn-c">👎 반대 <b>' + down + '</b></span><span class="vote-pc">찬성률 ' + pct + '% · ' + total + '명</span></div>' +
+      '<div class="vote-status">' + status + '</div></div>';
+    const vbtn = (dir, label) => '<button class="btn ' + (me === dir ? 'success' : 'secondary') + '" type="button" data-action="vote" data-dir="' + dir + '" data-id="' + esc(e.id) + '">' + label + (me === dir ? ' ✓' : '') + '</button>';
+    return embedShell(e, html) + '<div class="components"><div class="btn-row">' + vbtn('up', '👍 찬성') + vbtn('down', '👎 반대') + '</div></div>';
   }
   function renderEmbed(cp, e, msgKey) {
     if (e.kind === 'poll') return pollEmbed(e);
     if (e.kind === 'roles') return rolesEmbed(e);
     if (e.kind === 'music') return musicEmbed(e);
+    if (e.kind === 'vote') return voteEmbed(e);
     let html = embedAuthorHTML(e.author);
     if (e.title) html += '<div class="emb-title">' + md(e.title) + '</div>';
     if (e.desc) html += '<div class="emb-desc">' + md(e.desc) + '</div>';
@@ -654,7 +749,16 @@
   }
 
   /* ---------------- forum ---------------- */
-  const TAG_COLORS = { '질문': 'blue', '해결됨': 'green', '정보': 'gray', '추천': 'amber', '사진': 'pink', '공지': 'red', '놀거리': 'purple' };
+  const TAG_COLORS = {
+    '질문': 'blue', '해결됨': 'green', '정보': 'gray', '추천': 'amber', '사진': 'pink', '공지': 'red', '놀거리': 'purple',
+    '스나': 'blue', '라플': 'amber', '클러치': 'red',
+    '승리': 'green', '패배': 'red', '대룰맵': 'purple',
+    '친목': 'pink', '랭크': 'blue', '클랜전': 'amber', '성인': 'red',
+    '브론즈': 'amber', '실버': 'gray', '골드': 'amber', '플래티넘': 'blue', '마스터': 'purple', '그마': 'pink', '레전드': 'red',
+    '클랜': 'blue', '길드': 'purple', '서버': 'blue', '디코': 'purple', '채널': 'gray',
+    '구인': 'amber', '구직': 'green', '스태프': 'pink',
+    '영상': 'red', '스크린샷': 'purple', '음악': 'pink', '게임': 'blue', '일상': 'gray'
+  };
   function tagHTML(tag, prefix) {
     const c = TAG_COLORS[tag] || 'gray';
     return '<span class="tag tag-' + c + '">' + (prefix || '') + esc(tag) + '</span>';
@@ -669,9 +773,23 @@
       const post = (ch.posts || []).find((p) => p.id === postId);
       if (post) { chatScroll.innerHTML = renderPost(cp, ch, post); return; }
     }
+    const isGallery = ch.view === 'gallery';
     const cards = (ch.posts || []).map((p) => {
       const m = getMember(cp, p.author);
       const rx = p.reactions && p.reactions.length ? p.reactions[0] : null;
+      if (isGallery) {
+        return '<button class="forum-card gcard" type="button" data-action="forum-post" data-id="' + p.id + '">' +
+          '<span class="gcard-thumb">' + (p.img ? '<img src="' + p.img + '" alt="" loading="lazy">' : '<svg class="ic"><use href="#i-thread"/></svg>') + '</span>' +
+          '<span class="gcard-body">' +
+            '<span class="fc-title">' + esc(p.title) + '</span>' +
+            '<span class="fc-snip">' + esc(p.snippet) + '</span>' +
+            '<span class="fc-bottom">' + postTags(p).map((t) => tagHTML(t)).join('') + '<span class="fc-grow"></span>' +
+            (rx ? '<span class="fc-stat react">' + rx.e + ' ' + rx.n + '</span>' : '') +
+            '<span class="fc-stat"><svg class="ic"><use href="#i-thread"/></svg>' + p.replies.length + '</span></span>' +
+          '</span>' +
+          '<span class="gcard-meta">' + avHTML(m, 16) + '<span class="fc-author" style="color:' + memberColor(cp, m) + '">' + esc(m.name) + '</span><span>·</span><span>' + esc(stampFromText(cp, p.t)) + '</span></span>' +
+          '</button>';
+      }
       return '<button class="forum-card" type="button" data-action="forum-post" data-id="' + p.id + '">' +
         '<div class="fc-top">' + avHTML(m, 16) + '<span class="fc-author" style="color:' + memberColor(cp, m) + '">' + esc(m.name) + '</span><span>·</span><span>' + esc(stampFromText(cp, p.t)) + '</span></div>' +
         '<div class="fc-title">' + esc(p.title) + '</div>' +
@@ -682,10 +800,12 @@
         '</button>';
     }).join('');
     chatScroll.innerHTML = introBlock(cp, ch) +
+      (ch.slowmode ? '<div class="ch-slow"><span class="ch-slow-ic">🐢</span><span><b>슬로우 모드 ' + esc(ch.slowmode) + '</b></span><em>같은 글을 연달아 올릴 수 없어요</em></div>' : '') +
       '<div class="forum-head"><button class="forum-tab on" type="button">최신</button>' +
       '<button class="forum-tab" type="button" data-action="toast" data-toast="인기순 정렬 (데모)">인기</button>' +
+      (isGallery ? '<span class="forum-view-tag">🖼️ 갤러리 뷰</span>' : '') +
       '<button class="forum-new" type="button" data-action="toast" data-toast="새 글 작성창이 열립니다"><svg class="ic"><use href="#i-plus"/></svg>새 글</button></div>' +
-      '<div class="forum-list">' + cards + '</div>';
+      '<div class="forum-list' + (isGallery ? ' gallery' : '') + '">' + cards + '</div>';
   }
   function renderPost(cp, ch, post) {
     const m = getMember(cp, post.author);
@@ -814,38 +934,29 @@
   };
   const BEFORE_MISSING = ['역할 없음', '봇 없음', '안내문 없음', '권한 정리 없음', '이모지 없음'];
 
-  /* 체크칩과 맞춤 견적 옵션 연결 — 옵션을 끄면 해당 체크칩도 사라진다 */
-  const SETUP_TAGS = {
-    clan: ['perm', 'voice', 'ticket', 'bots', 'emoji'],
-    azit: ['base', 'bots', 'voice', 'sound', 'base'],
-    party: ['ticket', 'ticket', 'voice', 'base', 'sound'],
-    study: ['bots', 'bots', 'base', 'voice', 'base']
-  };
-  const EXTRA_CHIPS = [
-    { id: 'perm', text: '권한 3중 분리', skip: ['clan'] },
-    { id: 'bots', text: '무료 봇 연동', skip: ['clan', 'azit', 'study'] },
-    { id: 'ticket', text: '티켓·역할 선택', skip: ['clan', 'party'] },
-    { id: 'invite', text: '초대 링크별 자동 역할', skip: [] },
-    { id: 'emoji', text: '커스텀 이모지', skip: ['clan'] },
-    { id: 'sound', text: '사운드보드 효과음', skip: ['azit', 'party'] },
-    { id: 'care', text: '운영진 관리 가이드·7일 A/S', skip: [] }
-  ];
+  /* 체크칩과 맞춤 견적 옵션 연결 — 옵션을 끄면 태그가 붙은 체크칩이 사라진다 */
   const INVITE_LINKS = {
-    clan: ['용병 링크 → @용병', '신입 링크 → @신입'],
-    azit: ['지인 초대 링크 → @멤버'],
-    party: ['파티 링크 → @일반 유저', '스크림 링크 → @인증 멤버'],
-    study: ['신청 링크 → @멤버', '운영 링크 → @운영팀']
+    rank: ['내전 링크 → @랭커', '신입 링크 → @신입'],
+    clanwar: ['용병 링크 → @용병', '신입 링크 → @신입'],
+    recruit: ['클랜원 모집 링크 → @구직자', '클랜장 인증 링크 → @인증 클랜장'],
+    promo: ['제휴 클랜 링크 → @제휴 클랜', '홍보 인증 링크 → @홍보 인증'],
+    community: ['친구 초대 링크 → @신입', '이벤트 초대 링크 → @인증 멤버']
   };
-  function inviteChips(cp) { return INVITE_LINKS[cp.id] || INVITE_LINKS.clan; }
+  function inviteChips(cp) { return INVITE_LINKS[cp.id] || INVITE_LINKS.rank; }
   function setupChips(cp) {
-    const tags = SETUP_TAGS[cp.id] || [];
-    const base = (cp.structure.setup || []).filter((t, i) => {
-      const tag = tags[i] || 'base';
-      return tag === 'base' || isOpt(tag);
+    const items = cp.structure.setup || [];
+    const out = [];
+    items.forEach((it) => {
+      if (typeof it === 'string') { out.push(it); return; }
+      if (!it.tag || it.tag === 'base' || isOpt(it.tag)) out.push(it.t);
     });
-    const extra = EXTRA_CHIPS.filter((e) => e.skip.indexOf(cp.id) < 0 && isOpt(e.id)).map((e) => e.text);
-    const out = base.concat(extra);
     return out.length ? out : ['기본 채널 · 역할 · 안내문'];
+  }
+  function channelCounts(cp) {
+    const cats = cp.categories.length;
+    let n = 0;
+    cp.categories.forEach((c) => { n += c.channels.length; });
+    return '카테고리 ' + cats + '개 · 채널 ' + n + '개';
   }
   function renderInviteBar() {
     if (!inviteBar) return;
@@ -1072,7 +1183,7 @@
       '<div class="str-facts">' +
       '<div class="str-fact"><span>적합한 인원</span><b>' + esc(s.size) + '</b></div>' +
       '<div class="str-fact"><span>이용 키워드</span><b>' + esc(s.keyword) + '</b></div>' +
-      '<div class="str-fact"><span>채널 구성</span><b>' + esc(s.channels) + '</b></div>' +
+      '<div class="str-fact"><span>채널 구성</span><b>' + esc(channelCounts(cp)) + '</b></div>' +
       '</div>' +
       '<div class="str-setup">' + setupChips(cp).map((t) => '<span class="str-setup-chip">' + checkSvg() + '<span>' + esc(t) + '</span></span>').join('') + '</div>' +
       (isOpt('invite') ? '<div class="str-inv"><span class="str-inv-lead"><svg class="ic"><use href="#i-invite"/></svg>초대 링크별 자동 역할</span>' + inviteChips(cp).map((t) => '<span class="str-inv-chip">' + esc(t) + '</span>').join('') + '</div>' : '') +
@@ -1090,7 +1201,7 @@
       '</ul></div>' +
       '</div>' +
       '<div class="str-foot">' +
-      '<div class="str-hint">복붙할 필요 없이 <b>컨셉 이름만</b> 말씀해 주세요 (예: 클랜방 / 아지트방) — 카톡에 <b>' + esc(cp.tab) + '</b> 라고 보내시면 바로 시작돼요.</div>' +
+      '<div class="str-hint">복붙할 필요 없이 <b>컨셉 이름만</b> 말씀해 주세요 (예: 랭크전클랜 / 모집서버) — 카톡에 <b>' + esc(cp.tab) + '</b> 라고 보내시면 바로 시작돼요.</div>' +
       '<div class="str-cta-row">' +
       '<button class="str-copy" type="button" data-action="copy-concept"><svg class="ic"><use href="#i-copy"/></svg>컨셉 이름 복사</button>' +
       '<a class="str-cta" href="' + KAKAO + '" target="_blank" rel="noopener"><svg class="ic"><use href="#i-chat"/></svg>이 구조 그대로 맞춤 제작 문의하기 (카톡 1:1)</a>' +
@@ -1098,16 +1209,81 @@
       '</div></div>';
   }
 
-  function ticketHTML() {
+  /* ---------------- 티켓 신청서(모달 폼) 정의 ---------------- */
+  const TICKET_FORMS = {
+    apply: {
+      title: '📝 클랜전 가입 신청서', sub: '4칸만 채우면 운영진만 볼 수 있는 비공개 티켓이 열려요.',
+      bot: { name: 'Ticket Tool', tone: 5, initial: 'T' }, botColor: '#f0b232',
+      channel: '📝ㅣ신청-0412', openTitle: '✅ 가입 신청서가 접수됐어요', openDesc: '운영진이 확인하는 대로 답장드려요. 보통 10분 ~ 1시간 안에 연락드립니다.',
+      submit: '신청서 제출',
+      fields: [
+        { k: 'nick', label: '닉네임', ph: '게임 닉네임 (예: 밤의전설)', req: true, max: 20 },
+        { k: 'pos', label: '포지션', ph: '예: 스나 / 라플 / 클러치', req: true, max: 30 },
+        { k: 'book', label: '병영수첩', ph: '없으면 "없음"이라고 적어 주세요', req: true, max: 60 },
+        { k: 'time', label: '접속시간', ph: '예: 평일 저녁 9시~12시 · 주말 상시', req: true, max: 60 }
+      ]
+    },
+    merc: {
+      title: '🛡️ 용병 신청서', sub: '클랜전 · 스크림 용병으로 참여할 정보를 적어 주세요.',
+      bot: { name: 'Ticket Tool', tone: 5, initial: 'T' }, botColor: '#a78bfa',
+      channel: '🛡️ㅣ용병-0413', openTitle: '✅ 용병 신청이 접수됐어요', openDesc: '운영진이 경기 일정과 함께 확인해서 답장드려요.',
+      submit: '용병 신청',
+      fields: [
+        { k: 'nick', label: '닉네임', ph: '게임 닉네임', req: true, max: 20 },
+        { k: 'pos', label: '포지션', ph: '예: 스나 / 라플', req: true, max: 30 },
+        { k: 'time', label: '가능한 시간', ph: '예: 토·일 저녁 8시 이후', req: true, max: 60 }
+      ]
+    },
+    verify: {
+      title: '✅ 클랜장 인증 신청서', sub: '클랜 정보를 적으면 운영진이 확인 후 @인증 클랜장 배지를 드려요.',
+      bot: { name: 'Ticket Tool', tone: 5, initial: 'T' }, botColor: '#2dd4bf',
+      channel: '✅ㅣ인증-0414', openTitle: '✅ 클랜장 인증 신청이 접수됐어요', openDesc: '운영진 확인 후 @인증 클랜장 역할과 배지가 지급됩니다.',
+      submit: '인증 신청',
+      fields: [
+        { k: 'clan', label: '클랜명', ph: '예: 달빛 기사단', req: true, max: 30 },
+        { k: 'nick', label: '클랜장 닉네임', ph: '예: 밤의전설', req: true, max: 20 },
+        { k: 'intro', label: '클랜 소개', ph: '한 줄 소개 (예: 주 3회 내전 · 20대 후반 친목)', req: true, max: 80 },
+        { k: 'size', label: '현재 인원', ph: '예: 42명', req: true, max: 20 }
+      ]
+    },
+    partner: {
+      title: '🤝 제휴 신청서', sub: '제휴 조건을 적어 주시면 운영진이 순서대로 답장합니다.',
+      bot: { name: 'Ticket Tool', tone: 5, initial: 'T' }, botColor: '#a78bfa',
+      channel: '🤝ㅣ제휴-0415', openTitle: '✅ 제휴 문의가 접수됐어요', openDesc: '운영진이 확인 후 1~6시간 안에 답장드려요.',
+      submit: '제휴 신청',
+      fields: [
+        { k: 'server', label: '서버명', ph: '예: 홍보 광장', req: true, max: 30 },
+        { k: 'owner', label: '담당자', ph: '담당자 닉네임', req: true, max: 20 },
+        { k: 'size', label: '서버 인원', ph: '예: 320명', req: true, max: 20 },
+        { k: 'plan', label: '제휴 제안', ph: '예: 양쪽 홍보 채널 상단 고정 1주', req: true, max: 80 }
+      ]
+    },
+    support: {
+      title: '🎫 티켓 만들기', sub: '문의 내용을 적으면 운영진만 볼 수 있는 비공개 채널이 만들어져요.',
+      bot: { name: 'Ticket Tool', tone: 5, initial: 'T' }, botColor: '#5865f2',
+      channel: '🎫ㅣ티켓-0412', openTitle: '✅ 티켓이 열렸어요', openDesc: '운영진이 확인하는 대로 답장드려요.',
+      submit: '제출',
+      fields: [
+        { k: 'subject', label: '제목', ph: '예: 역할이 안 바뀌어요', req: true, max: 60, area: false },
+        { k: 'body', label: '내용', ph: '어떤 문제인지 자세히 적어 주세요.', req: true, max: 400, area: true }
+      ]
+    }
+  };
+  function ticketHTML(formId) {
+    const f = TICKET_FORMS[formId] || TICKET_FORMS.support;
+    const body = f.fields.map((fld) => {
+      const id = 'tk_' + fld.k;
+      const input = fld.area
+        ? '<textarea class="tk-area" id="' + id + '" data-tk="' + fld.k + '" maxlength="' + (fld.max || 200) + '" placeholder="' + esc(fld.ph || '') + '"></textarea>'
+        : '<input class="tk-input" id="' + id + '" data-tk="' + fld.k + '" type="text" maxlength="' + (fld.max || 60) + '" placeholder="' + esc(fld.ph || '') + '" autocomplete="off">';
+      return '<div class="tk-field"><label class="tk-label" for="' + id + '">' + esc(fld.label) + (fld.req ? '<i>*</i>' : '') + '</label>' + input + '</div>';
+    }).join('');
     return '<div class="modal-ov" data-ov="1">' +
-      '<div class="tk-modal" role="dialog" aria-modal="true" aria-label="티켓 만들기">' +
-      '<div class="tk-head"><div class="tk-title">🎫 티켓 만들기</div><div class="tk-sub">문의 내용을 적으면 운영진만 볼 수 있는 비공개 채널이 만들어져요.</div></div>' +
+      '<div class="tk-modal" role="dialog" aria-modal="true" aria-label="' + esc(f.title) + '">' +
+      '<div class="tk-head"><div class="tk-title">' + esc(f.title) + '</div><div class="tk-sub">' + esc(f.sub) + '</div></div>' +
       '<button class="tk-close" type="button" data-action="close-modal" aria-label="닫기"><svg class="ic"><use href="#i-close"/></svg></button>' +
-      '<div class="tk-body">' +
-      '<div class="tk-field"><label class="tk-label" for="tkSubject">제목<i>*</i></label><input class="tk-input" id="tkSubject" type="text" maxlength="60" placeholder="예: 역할이 안 바뀌어요" autocomplete="off"></div>' +
-      '<div class="tk-field"><label class="tk-label" for="tkBody">내용<i>*</i></label><textarea class="tk-area" id="tkBody" maxlength="400" placeholder="어떤 문제인지 자세히 적어 주세요."></textarea></div>' +
-      '</div>' +
-      '<div class="tk-foot"><button class="btn secondary" type="button" data-action="close-modal">취소</button><button class="btn primary" type="button" data-action="ticket-submit">제출</button></div>' +
+      '<div class="tk-body">' + body + '</div>' +
+      '<div class="tk-foot"><button class="btn secondary" type="button" data-action="close-modal">취소</button><button class="btn primary" type="button" data-action="ticket-submit">' + esc(f.submit || '제출') + '</button></div>' +
       '</div></div>';
   }
 
@@ -1116,10 +1292,10 @@
     if (!state.modal) { modalRoot.classList.remove('open'); modalRoot.innerHTML = ''; return; }
     if (state.modal === 'structure') modalRoot.innerHTML = structureHTML(currentConcept());
     else if (state.modal === 'price') modalRoot.innerHTML = priceHTML();
-    else if (state.modal === 'ticket') modalRoot.innerHTML = ticketHTML();
+    else if (state.modal === 'ticket') modalRoot.innerHTML = ticketHTML(state.ticketForm);
     modalRoot.classList.add('open');
     if (state.modal === 'ticket') {
-      const inp = $('tkSubject');
+      const inp = modalRoot.querySelector('.tk-body input, .tk-body textarea');
       if (inp) setTimeout(() => inp.focus(), 30);
     }
   }
@@ -1247,58 +1423,62 @@
   }
 
   function submitTicket() {
-    const subjEl = $('tkSubject'), bodyEl = $('tkBody');
-    const subject = (subjEl && subjEl.value || '').trim();
-    const body = (bodyEl && bodyEl.value || '').trim();
-    if (!subject) { toast('제목을 입력해 주세요'); if (subjEl) subjEl.focus(); return; }
-    if (!body) { toast('문의 내용을 입력해 주세요'); if (bodyEl) bodyEl.focus(); return; }
-    const cp = byId.party;
-    const support = cp.categories.find((c) => c.id === 'support');
-    let ch = support.channels.find((c) => c.id === 'ticket-created');
-    if (ch) {
-      state.modal = null; renderModal();
-      state.concept = 'party';
-      selectChannel(ch.id);
-      toast('이미 열린 티켓이 있어요 — 그 채널로 이동했어요');
+    const formId = state.ticketForm || 'support';
+    const f = TICKET_FORMS[formId] || TICKET_FORMS.support;
+    const vals = {};
+    let firstBad = null;
+    f.fields.forEach((fld) => {
+      const el = modalRoot.querySelector('[data-tk="' + fld.k + '"]');
+      const v = el ? el.value.trim() : '';
+      vals[fld.k] = v;
+      if (fld.req && !v && !firstBad) firstBad = { el, label: fld.label };
+    });
+    if (firstBad) {
+      toast(firstBad.label + '을(를) 입력해 주세요');
+      if (firstBad.el) firstBad.el.focus();
       return;
     }
-    ch = {
-      id: 'ticket-created', type: 'text', name: '🎫ㅣ티켓-0412', badge: '🔒 비공개 티켓', locked: true, created: '오늘',
-      topic: '비공개 문의 티켓 — 문의자와 운영진만 볼 수 있어요',
+    const cp = currentConcept();
+    const seqs = cp._ticketSeq || (cp._ticketSeq = {});
+    const n = seqs[formId] = (seqs[formId] || 0) + 1;
+    const staff = cp.categories.find((c) => c.id === 'staff') || cp.categories[cp.categories.length - 1];
+    const vis = visibleCategories(cp);
+    const target = (staff && !isCategoryHidden(staff)) ? staff : (vis.length ? vis[0].cat : staff);
+    const owner = cp.members.find((m) => ['admin', 'cm', 'op', 'mod'].indexOf(m.role) >= 0);
+    const embFields = f.fields.map((fld) => ({ name: fld.label, value: vals[fld.k] || '—', inline: true }));
+    embFields.push({ name: '문의자', value: ME.name, inline: true });
+    embFields.push({ name: '담당', value: owner ? owner.name + ' (운영진)' : '운영진', inline: true });
+    const ch = {
+      id: 'ticket-' + formId + '-' + n, type: 'text', name: f.channel + (n > 1 ? ' (' + n + ')' : ''), badge: '🔒 비공개 티켓', locked: true, created: '오늘',
+      topic: '비공개 티켓 — 문의자와 운영진만 볼 수 있어요',
       banner: '비공개 티켓 채널입니다 — 문의자와 운영진만 볼 수 있어요.',
       permText: '비공개 티켓 · 문의자와 운영진만 볼 수 있어요',
       messages: [
         {
           a: 'bot_ticket', t: '방금',
           embed: {
-            color: '#57f287', author: { name: 'Ticket Tool', bot: true, tone: 5, initial: 'T' },
-            title: '✅ 티켓이 열렸어요',
-            desc: '**' + subject + '**\n' + body,
-            fields: [
-              { name: '문의자', value: '쇼룸 체험 중', inline: true },
-              { name: '접수', value: '오늘 오후 9:12', inline: true },
-              { name: '담당', value: '라임 (모더레이터)', inline: true }
-            ],
+            color: f.botColor || '#57f287', author: { name: f.bot.name, bot: true, tone: f.bot.tone, initial: f.bot.initial },
+            title: f.openTitle || '✅ 티켓이 열렸어요',
+            desc: f.openDesc + '\n-# 이 채널은 문의자와 운영진만 볼 수 있어요.',
+            fields: embFields,
             footer: { text: 'Ticket Tool · 해결되면 아래 버튼으로 닫아 주세요' }
           },
-          components: [{ type: 'buttons', buttons: [{ label: '🔒 티켓 닫기', style: 'danger', toast: '티켓을 닫는 중입니다' }] }]
+          components: [{ type: 'buttons', buttons: [{ label: '🔒 티켓 닫기', style: 'danger', toast: '티켓을 닫는 중입니다 (데모)' }] }]
         },
-        { a: 'lime', t: '방금', c: '확인했습니다! 조금만 기다려 주세요 :)' },
-        { a: 'zero', t: '방금', c: '어떤 역할이 안 바뀌셨는지 말씀해 주시면 바로 반영해 드릴게요.' }
+        { a: owner ? owner.id : cp.members[0].id, t: '방금', c: '접수 확인했습니다! 확인하는 대로 바로 답장드릴게요 :)' }
       ]
     };
-    support.channels.push(ch);
-    state.ticket = { subject, body };
+    target.channels.push(ch);
+    state.ticket = vals;
     state.modal = null;
     renderModal();
-    state.concept = 'party';
-    state.channel.party = ch.id;
-    state.chapterReset = true;
     closeDrawers();
+    state.channel[cp.id] = ch.id;
     renderAll({ top: true });
     const sc = chatScroll;
     sc.scrollTop = sc.scrollHeight;
-    toast('미리보기: 티켓 채널이 만들어졌어요');
+    const shown = visibleCategories(cp).some((v) => v.channels.indexOf(ch) >= 0);
+    toast(shown ? '미리보기: 비공개 티켓 채널이 만들어졌어요' : '미리보기: 접수됐어요 — 운영진 전용 카테고리를 켜면 티켓이 보여요');
   }
 
   document.addEventListener('click', (ev) => {
@@ -1374,6 +1554,14 @@
       refreshChat();
       return;
     }
+    if (action === 'vote') {
+      const id = el.dataset.id, dir = el.dataset.dir;
+      if (!id) return;
+      if (state.votes[id] === dir) { delete state.votes[id]; toast('찬반 투표를 취소했어요 (데모)'); }
+      else { state.votes[id] = dir; toast(dir === 'up' ? '👍 찬성에 투표했어요 (데모)' : '👎 반대에 투표했어요 (데모)'); }
+      refreshChat();
+      return;
+    }
     if (action === 'party-join') {
       if (state.partyJoined) return;
       state.partyJoined = true;
@@ -1403,7 +1591,7 @@
       refreshChat();
       return;
     }
-    if (action === 'ticket-open') { state.modal = 'ticket'; renderModal(); return; }
+    if (action === 'ticket-open') { state.ticketForm = el.dataset.form || 'support'; state.modal = 'ticket'; renderModal(); return; }
     if (action === 'ticket-submit') { submitTicket(); return; }
     if (action === 'forum-post') {
       state.forumPost[cp.id] = el.dataset.id;
@@ -1490,7 +1678,7 @@
     if (action === 'attach') { toast('미리보기: 파일 첨부 창이 열립니다'); return; }
     if (action === 'settings') { toast('미리보기: 사용자 설정 창이 열립니다'); return; }
     if (action === 'rail-add') { toast('미리보기: 새 서버 만들기 창이 열립니다'); return; }
-    if (action === 'home') { toast('왼쪽 서버 아이콘에서 4가지 컨셉을 바꿔 볼 수 있어요'); return; }
+    if (action === 'home') { toast('왼쪽 서버 아이콘에서 5가지 컨셉을 바꿔 볼 수 있어요'); return; }
   });
 
   modalRoot.addEventListener('click', (ev) => {
@@ -1532,13 +1720,17 @@
     applySpeaking();
   }, 2600);
 
+  /* Discord 타임스탬프 실시간 갱신 (30초) */
+  setInterval(hydrateTimestamps, 30000);
+
   /* ---------------- init ---------------- */
-  /* 일부 멤버만 Unsplash 사진 아바타 사용 (나머지는 Discord 기본 Clyde 아바타) */
+  /* 일부 멤버만 사진 아바타 사용 (나머지는 Discord 기본 Clyde 아바타) */
   const AV_PHOTOS = {
-    clan: { hanwol: 'assets/img/cat.jpg', baekho: 'assets/img/sunset.jpg', choco: 'assets/img/coffee.jpg', seori: 'assets/img/night.jpg' },
-    azit: { haru: 'assets/img/cat.jpg', tokki: 'assets/img/books.jpg', happy: 'assets/img/coffee.jpg' },
-    party: { juni: 'assets/img/gaming.jpg', mochi: 'assets/img/arcade.jpg', soda: 'assets/img/night.jpg' },
-    study: { doyun: 'assets/img/desk.jpg', seoyeon: 'assets/img/laptop.jpg', yujin: 'assets/img/books.jpg' }
+    rank: { cheongram: 'assets/img/cat.jpg', byeolha: 'assets/img/sunset.jpg', noeul: 'assets/img/night.jpg', danho: 'assets/img/coffee.jpg' },
+    clanwar: { ilse: 'assets/img/cat.jpg', baekjeon: 'assets/img/coffee.jpg', jeokto: 'assets/img/gaming.jpg', pungun: 'assets/img/night.jpg' },
+    recruit: { gaon: 'assets/img/desk.jpg', narae: 'assets/img/laptop.jpg', sbbyeol: 'assets/img/books.jpg', yeoul: 'assets/img/sunset.jpg' },
+    promo: { lapis: 'assets/img/night.jpg', bora: 'assets/img/coffee.jpg', sori: 'assets/img/gaming.jpg', pureun: 'assets/img/sunset.jpg' },
+    community: { goeun: 'assets/img/sunset.jpg', dasom: 'assets/img/books.jpg', harin: 'assets/img/cat.jpg', chorok: 'assets/img/coffee.jpg' }
   };
   CONCEPTS.forEach((cp) => {
     cp.memberIndex = {};
