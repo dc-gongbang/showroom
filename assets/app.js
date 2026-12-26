@@ -67,7 +67,7 @@
     const final = subtotal >= CALC_CAP ? CALC_CAP : subtotal;
     const same = subtotal === CALC_CAP;
     const tip = !capped && subtotal >= 49000 && isOpt('perm') && isOpt('bots') && isOpt('ticket');
-    return { subtotal, final, capped, same, tip, count: picked.length, picked };
+    return { subtotal, final, capped, same, tip, count: picked.length - 1, picked };
   }
   function calcCopyText() {
     const s = calcSummary();
