@@ -30,10 +30,50 @@
     voiceDeaf: false,
     screenShare: false,
     before: false,
-    modal: null
+    modal: null,
+    priceTab: 'calc'
   };
   let speakerSlot = 0;
   const MUSIC_DUR = 257;
+
+  /* ---------------- 맞춤 견적 체크기 (만들어보기!) ---------------- */
+  const CALC_BASE = { id: 'base', label: '기본 채널·구분선·역할·안내문', short: '기본 세팅', price: 25000 };
+  const CALC_OPTS = [
+    { id: 'perm', label: '권한 3중 분리', sub: '(게스트/일반/운영진)', short: '권한 3중 분리', price: 8000, core: true },
+    { id: 'voice', label: 'TempVoice 자동 음성방', sub: '', short: 'TempVoice 자동 음성방', price: 6000 },
+    { id: 'bots', label: '무료 봇 연동', sub: '(노래·전적·보안 등)', short: '무료 봇 연동', price: 7000, core: true },
+    { id: 'ticket', label: '티켓·역할 선택 세팅', sub: '(Ticket Tool·Carl-bot)', short: '티켓·역할 선택 세팅', price: 6000, core: true },
+    { id: 'invite', label: '초대 링크별 자동 역할', sub: '(용병/신입 자동 분리)', short: '초대 링크별 자동 역할', price: 5000 },
+    { id: 'emoji', label: '커스텀 이모지 10~12종 제작·업로드', sub: '', short: '커스텀 이모지', price: 10000 },
+    { id: 'sound', label: '사운드보드 기본 효과음', sub: '', short: '사운드보드', price: 4000 },
+    { id: 'care', label: '운영진 관리 가이드 + 수정 3회 + 7일 A/S', sub: '', short: '운영진 가이드·A/S', price: 5000 }
+  ];
+  const CALC_CAP = 59000;
+  const CALC_CC = [
+    { id: 'clan', label: '클랜·길드' },
+    { id: 'azit', label: '지인 아지트' },
+    { id: 'party', label: '게임 파티' },
+    { id: 'study', label: '스터디' }
+  ];
+  const calcOn = {};
+  CALC_OPTS.forEach((o) => { calcOn[o.id] = true; });
+  function isOpt(id) { return calcOn[id] !== false; }
+  function fmtWon(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원'; }
+  function calcSummary() {
+    let subtotal = CALC_BASE.price;
+    const picked = [CALC_BASE];
+    CALC_OPTS.forEach((o) => { if (isOpt(o.id)) { subtotal += o.price; picked.push(o); } });
+    const capped = subtotal > CALC_CAP;
+    const final = subtotal >= CALC_CAP ? CALC_CAP : subtotal;
+    const same = subtotal === CALC_CAP;
+    const tip = !capped && subtotal >= 49000 && isOpt('perm') && isOpt('bots') && isOpt('ticket');
+    return { subtotal, final, capped, same, tip, count: picked.length, picked };
+  }
+  function calcCopyText() {
+    const s = calcSummary();
+    const cc = CALC_CC.find((c) => c.id === state.concept) || CALC_CC[0];
+    return '[디코 세팅 견적 요청]\n- 컨셉: ' + cc.label + '\n- 선택: ' + s.picked.map((p) => p.short).join(', ') + '\n- 예상 금액: ' + fmtWon(s.final);
+  }
 
   const $ = (id) => document.getElementById(id);
   const appEl = $('app');
@@ -55,6 +95,7 @@
   const priceFab = document.querySelector('.price-fab');
   const composer = $('composer');
   const setupStrip = $('setupStrip');
+  const inviteBar = $('inviteBar');
 
   /* ---------------- utils ---------------- */
   function esc(s) {
@@ -124,16 +165,44 @@
     }
     return null;
   }
+  /* 맞춤 견적 체크 상태가 쇼룸 채널을 실시간으로 켜고 끈다 (없는 채널은 자동으로 건너뜀) */
+  function isCategoryHidden(cat) {
+    if (!isOpt('perm') && cat.id === 'staff') return true;
+    if (!isOpt('voice') && cat.id === 'personal') return true;
+    return false;
+  }
+  function isChannelHidden(ch) {
+    if (!isOpt('voice') && (ch.creator || ch.personal || ch.id === 'room-set')) return true;
+    if (!isOpt('bots') && (ch.id === 'bot-cmd' || ch.id === 'music')) return true;
+    if (!isOpt('ticket') && (ch.id === 'join-ticket' || ch.id === 'roles' || ch.id === 'ticket')) return true;
+    return false;
+  }
+  function visibleCategories(cp) {
+    const out = [];
+    cp.categories.forEach((cat) => {
+      if (isCategoryHidden(cat)) return;
+      const channels = cat.channels.filter((ch) => !isChannelHidden(ch));
+      if (!channels.length) return;
+      out.push({ cat, channels });
+    });
+    return out;
+  }
+  function visibleChannels(cp) {
+    const out = [];
+    visibleCategories(cp).forEach((v) => { v.channels.forEach((ch) => out.push(ch)); });
+    return out;
+  }
   function currentChannel(cp) {
-    const ch = findChannel(cp, state.channel[cp.id]);
-    return ch || cp.categories[0].channels[0];
+    const vis = visibleChannels(cp);
+    const ch = vis.find((c) => c.id === state.channel[cp.id]);
+    if (ch) return ch;
+    return vis.find((c) => c.type !== 'voice') || vis[0] || cp.categories[0].channels[0];
   }
   function ensureChannel(cp) {
-    const ch = findChannel(cp, state.channel[cp.id]);
-    if (!ch) {
-      outer: for (const cat of cp.categories) {
-        for (const c of cat.channels) { if (c.type === 'text') { state.channel[cp.id] = c.id; break outer; } }
-      }
+    const vis = visibleChannels(cp);
+    if (!vis.some((c) => c.id === state.channel[cp.id])) {
+      const first = vis.find((c) => c.type === 'text') || vis[0];
+      if (first) state.channel[cp.id] = first.id;
     }
   }
   function getMember(cp, id) {
@@ -255,10 +324,10 @@
     const curCh = currentChannel(cp);
     const collapsed = state.collapsed[cp.id] || (state.collapsed[cp.id] = new Set());
 
-    channelList.innerHTML = cp.categories.map((cat) => {
+    channelList.innerHTML = visibleCategories(cp).map(({ cat, channels }) => {
       const closed = collapsed.has(cat.id);
-      const hasLock = cat.channels.some((c) => c.locked);
-      const rows = cat.channels.map((ch) => {
+      const hasLock = channels.some((c) => c.locked);
+      const rows = channels.map((ch) => {
         const active = curCh.id === ch.id;
         const isVoice = ch.type === 'voice';
         const liveVoice = isVoice && (ch.members || []).length > 0;
@@ -342,6 +411,19 @@
   function renderMembers() {
     const cp = currentConcept();
     let html = '';
+    if (!isOpt('perm')) {
+      /* 권한 3중 분리 OFF — 역할 그룹핑 없이 단순한 멤버 목록 */
+      html += '<div class="mf-head">멤버 <b>— ' + cp.members.length + '</b></div>';
+      html += cp.members.map((m) => (
+        '<div class="mf-row">' + avHTML(m, 32, { dot: true }) +
+        '<div class="mf-info"><div class="mf-name" style="color:#b5bac1">' + esc(m.name) + botBadge(m) + '</div>' +
+        (m.statusText ? '<div class="mf-status">' + esc(m.statusText) + '</div>' : '') +
+        '</div></div>'
+      )).join('');
+      if (cp.offlineCount > 0) html += '<div class="mf-offline">오프라인 — ' + cp.offlineCount + '</div>';
+      membersEl.innerHTML = html;
+      return;
+    }
     cp.roles.forEach((role) => {
       const list = cp.members.filter((m) => m.role === role.id);
       if (!list.length) return;
@@ -732,13 +814,56 @@
   };
   const BEFORE_MISSING = ['역할 없음', '봇 없음', '안내문 없음', '권한 정리 없음', '이모지 없음'];
 
+  /* 체크칩과 맞춤 견적 옵션 연결 — 옵션을 끄면 해당 체크칩도 사라진다 */
+  const SETUP_TAGS = {
+    clan: ['perm', 'voice', 'ticket', 'bots', 'emoji'],
+    azit: ['base', 'bots', 'voice', 'sound', 'base'],
+    party: ['ticket', 'ticket', 'voice', 'base', 'sound'],
+    study: ['bots', 'bots', 'base', 'voice', 'base']
+  };
+  const EXTRA_CHIPS = [
+    { id: 'perm', text: '권한 3중 분리', skip: ['clan'] },
+    { id: 'bots', text: '무료 봇 연동', skip: ['clan', 'azit', 'study'] },
+    { id: 'ticket', text: '티켓·역할 선택', skip: ['clan', 'party'] },
+    { id: 'invite', text: '초대 링크별 자동 역할', skip: [] },
+    { id: 'emoji', text: '커스텀 이모지', skip: ['clan'] },
+    { id: 'sound', text: '사운드보드 효과음', skip: ['azit', 'party'] },
+    { id: 'care', text: '운영진 관리 가이드·7일 A/S', skip: [] }
+  ];
+  const INVITE_LINKS = {
+    clan: ['용병 링크 → @용병', '신입 링크 → @신입'],
+    azit: ['지인 초대 링크 → @멤버'],
+    party: ['파티 링크 → @일반 유저', '스크림 링크 → @인증 멤버'],
+    study: ['신청 링크 → @멤버', '운영 링크 → @운영팀']
+  };
+  function inviteChips(cp) { return INVITE_LINKS[cp.id] || INVITE_LINKS.clan; }
+  function setupChips(cp) {
+    const tags = SETUP_TAGS[cp.id] || [];
+    const base = (cp.structure.setup || []).filter((t, i) => {
+      const tag = tags[i] || 'base';
+      return tag === 'base' || isOpt(tag);
+    });
+    const extra = EXTRA_CHIPS.filter((e) => e.skip.indexOf(cp.id) < 0 && isOpt(e.id)).map((e) => e.text);
+    const out = base.concat(extra);
+    return out.length ? out : ['기본 채널 · 역할 · 안내문'];
+  }
+  function renderInviteBar() {
+    if (!inviteBar) return;
+    const cp = currentConcept();
+    const show = !state.before && isOpt('invite');
+    inviteBar.hidden = !show;
+    if (!show) { inviteBar.innerHTML = ''; return; }
+    inviteBar.innerHTML = '<span class="inv-lead"><svg class="ic"><use href="#i-invite"/></svg>초대 링크별 자동 역할</span>' +
+      inviteChips(cp).map((t) => '<span class="inv-chip">' + esc(t) + '</span>').join('');
+  }
+
   function renderSetupStrip() {
     if (!setupStrip) return;
     const cp = currentConcept();
     const b = state.before;
     const chips = b
       ? BEFORE_MISSING.map((t) => '<span class="ss-chip no"><svg class="ic"><use href="#i-close"/></svg>' + esc(t) + '</span>').join('')
-      : (cp.structure.setup || []).map((t) => '<span class="ss-chip ok"><svg class="ic"><use href="#i-check"/></svg>' + esc(t) + '</span>').join('');
+      : setupChips(cp).map((t) => '<span class="ss-chip ok"><svg class="ic"><use href="#i-check"/></svg>' + esc(t) + '</span>').join('');
     setupStrip.classList.toggle('is-before', b);
     setupStrip.innerHTML =
       '<button class="ss-toggle' + (b ? ' on' : '') + '" type="button" data-action="toggle-before" aria-pressed="' + b + '">' +
@@ -754,6 +879,7 @@
       const lbl = baBtn.querySelector('.ba-label');
       if (lbl) lbl.textContent = b ? '세팅 후 보기' : '전/후 비교';
     }
+    renderInviteBar();
   }
 
   function beforeMembers() { return [ME].concat(BEFORE.members); }
@@ -838,7 +964,7 @@
     ['입금 후 권한 이전', '후불 안전거래']
   ];
 
-  function priceHTML() {
+  function plansHTML() {
     const plans = PRICE_PLANS.map((p) => (
       '<div class="plan' + (p.rec ? ' rec' : '') + '">' +
         (p.rec ? '<span class="plan-badge">추천</span>' : '') +
@@ -853,20 +979,84 @@
       '<div class="pr-step"><span class="pr-num">' + (i + 1) + '</span><span class="pr-step-main">' + esc(s[0]) + '</span><span class="pr-step-sub">' + esc(s[1]) + '</span></div>' +
       (i < PRICE_STEPS.length - 1 ? '<span class="pr-arrow" aria-hidden="true">→</span>' : '')
     )).join('');
-    return '<div class="modal-ov" data-ov="1">' +
-      '<div class="price-card" role="dialog" aria-modal="true" aria-label="가격 · 작업 범위 안내">' +
-      '<div class="pr-head"><div class="pr-head-top">' +
-      '<div class="pr-logo"><svg class="ic"><use href="#i-tag"/></svg></div>' +
-      '<div><div class="pr-title">가격 · 작업 범위 안내</div><div class="pr-sub">정찰제 3단계 · 상담은 오픈카톡 1:1</div></div>' +
-      '</div><button class="pr-close" type="button" data-action="close-modal" aria-label="닫기"><svg class="ic"><use href="#i-close"/></svg></button></div>' +
-      '<div class="pr-body">' +
+    return '<div class="pr-body">' +
       '<div class="pr-plans">' + plans + '</div>' +
       '<div class="pr-flow"><div class="pr-flow-title">진행 방식</div><div class="pr-steps">' + steps + '</div>' +
       '<div class="pr-flow-note">작업물을 먼저 눈으로 확인하고 수정까지 마친 뒤 입금 → 입금 확인 후 서버 권한을 넘겨드립니다.</div></div>' +
       '<div class="pr-note">※ 기존 검증된 무료 봇 연동 기준이며, 자체 개발 봇·서버 부스트 유료 기능은 포함되지 않습니다.</div>' +
       '</div>' +
       '<div class="pr-foot"><a class="pr-cta" href="' + KAKAO + '" target="_blank" rel="noopener" data-kakao="price"><svg class="ic"><use href="#i-chat"/></svg>카톡 1:1로 상담하기</a>' +
-      '<span class="pr-foot-hint">플랜 이름만 말해 주시면 바로 시작해요</span></div>' +
+      '<span class="pr-foot-hint">플랜 이름만 말해 주시면 바로 시작해요</span></div>';
+  }
+
+  function calcFootHTML() {
+    const s = calcSummary();
+    const smart = s.capped
+      ? '<div class="calc-smart deal" role="status"><svg class="ic"><use href="#i-check"/></svg><span>이 조합은 DELUXE(59,000원)가 더 저렴해 자동 적용됐어요!</span></div>'
+      : (s.same
+        ? '<div class="calc-smart deal" role="status"><svg class="ic"><use href="#i-check"/></svg><span>DELUXE(59,000원)와 같은 금액이에요 — DELUXE 구성으로 진행돼요</span></div>'
+        : (s.tip
+          ? '<div class="calc-smart tip" role="status"><svg class="ic"><use href="#i-info"/></svg><span>조금만 더하면 DELUXE(59,000원)로 전부 포함돼요</span></div>'
+          : ''));
+    return '<div class="calc-smart-slot">' + smart + '</div>' +
+      '<div class="calc-sum-row"><div class="calc-sum-l">' +
+        '<div class="calc-sum-top"><span class="calc-count">' + s.count + '개 선택됨</span><span class="calc-amount-lbl">예상 금액</span></div>' +
+        '<div class="calc-amount-row">' +
+          (s.capped ? '<s class="calc-was">' + fmtWon(s.subtotal) + '</s>' : '') +
+          '<b class="calc-now">' + fmtWon(s.final) + '</b>' +
+          (s.capped ? '<span class="calc-disc">DELUXE 자동 할인 적용</span>' : '') +
+        '</div>' +
+      '</div>' +
+      '<div class="calc-btns">' +
+        '<button class="calc-copy" type="button" data-action="calc-copy"><svg class="ic"><use href="#i-copy"/></svg>견적 복사</button>' +
+        '<a class="calc-kakao" href="' + KAKAO + '" target="_blank" rel="noopener" data-action="calc-kakao" data-kakao="calc"><svg class="ic"><use href="#i-chat"/></svg>카톡 보내기 →</a>' +
+      '</div></div>' +
+      '<div class="calc-meta">' +
+        '<button class="calc-view" type="button" data-action="calc-view">쇼룸에서 결과 보기 →</button>' +
+        '<div class="calc-note">※ 기존 검증된 무료 봇 연동 기준이며, 자체 개발 봇·서버 부스트 유료 기능은 포함되지 않습니다.</div>' +
+      '</div>';
+  }
+
+  function calcHTML() {
+    const ccs = CALC_CC.map((c) => {
+      const real = byId[c.id] || {};
+      const on = state.concept === c.id;
+      return '<button class="calc-cc' + (on ? ' on' : '') + '" type="button" data-action="calc-concept" data-id="' + c.id + '" aria-pressed="' + on + '">' +
+        '<span class="cc-dot" style="background:' + (real.accent || '#888') + '"></span>' + esc(c.label) + '</button>';
+    }).join('');
+    const opts = CALC_OPTS.map((o) => {
+      const on = isOpt(o.id);
+      const full = o.label + (o.sub ? ' ' + o.sub : '');
+      return '<label class="calc-item' + (on ? ' on' : '') + '">' +
+        '<input type="checkbox" data-calc="' + o.id + '"' + (on ? ' checked' : '') + ' aria-label="' + esc(full) + '">' +
+        '<span class="calc-box" aria-hidden="true">' + checkSvg() + '</span>' +
+        '<span class="calc-name">' + esc(o.label) + (o.sub ? ' <em>' + esc(o.sub) + '</em>' : '') + '</span>' +
+        '<span class="calc-plus">+' + fmtWon(o.price) + '</span>' +
+      '</label>';
+    }).join('');
+    return '<div class="pr-body calc-body">' +
+      '<div class="calc-top"><div class="calc-label">1. 컨셉 선택 <em>지금 보고 있는 컨셉이 자동 선택돼요</em></div><div class="calc-concepts" role="group" aria-label="컨셉 선택">' + ccs + '</div></div>' +
+      '<div class="calc-opts"><div class="calc-label">2. 필요한 항목만 체크하세요 <em>체크하는 대로 쇼룸에 바로 반영</em></div>' +
+      '<div class="calc-base"><span class="calc-fix">' + checkSvg() + '기본 포함</span><span class="calc-txt">' + esc(CALC_BASE.label) + '<small>체크 고정 · 해제할 수 없어요</small></span><span class="calc-price">' + fmtWon(CALC_BASE.price) + '</span></div>' +
+      '<div class="calc-list" role="group" aria-label="추가 옵션">' + opts + '</div></div>' +
+      '</div>' +
+      '<div class="pr-foot calc-foot">' + calcFootHTML() + '</div>';
+  }
+
+  function priceHTML() {
+    const tab = state.priceTab === 'plans' ? 'plans' : 'calc';
+    const sub = tab === 'plans' ? '정찰제 3단계 · 상담은 오픈카톡 1:1' : '체크하는 대로 쇼룸에 바로 반영돼요';
+    return '<div class="modal-ov" data-ov="1">' +
+      '<div class="price-card ' + (tab === 'calc' ? 'is-calc' : 'is-plans') + '" role="dialog" aria-modal="true" aria-label="가격 · 작업 범위 안내">' +
+      '<div class="pr-head"><div class="pr-head-top">' +
+      '<div class="pr-logo"><svg class="ic"><use href="#i-tag"/></svg></div>' +
+      '<div><div class="pr-title">가격 · 작업 범위 안내</div><div class="pr-sub">' + sub + '</div></div>' +
+      '</div><button class="pr-close" type="button" data-action="close-modal" aria-label="닫기"><svg class="ic"><use href="#i-close"/></svg></button></div>' +
+      '<div class="pr-tabs" role="tablist" aria-label="가격 안내 탭">' +
+        '<button class="pr-tab' + (tab === 'calc' ? ' on' : '') + '" type="button" role="tab" aria-selected="' + (tab === 'calc') + '" data-action="price-tab" data-tab="calc">만들어보기!</button>' +
+        '<button class="pr-tab' + (tab === 'plans' ? ' on' : '') + '" type="button" role="tab" aria-selected="' + (tab === 'plans') + '" data-action="price-tab" data-tab="plans">정찰제 3단계</button>' +
+      '</div>' +
+      (tab === 'calc' ? calcHTML() : plansHTML()) +
       '</div></div>';
   }
 
@@ -884,7 +1074,8 @@
       '<div class="str-fact"><span>이용 키워드</span><b>' + esc(s.keyword) + '</b></div>' +
       '<div class="str-fact"><span>채널 구성</span><b>' + esc(s.channels) + '</b></div>' +
       '</div>' +
-      '<div class="str-setup">' + (s.setup || []).map((t) => '<span class="str-setup-chip">' + checkSvg() + '<span>' + esc(t) + '</span></span>').join('') + '</div>' +
+      '<div class="str-setup">' + setupChips(cp).map((t) => '<span class="str-setup-chip">' + checkSvg() + '<span>' + esc(t) + '</span></span>').join('') + '</div>' +
+      (isOpt('invite') ? '<div class="str-inv"><span class="str-inv-lead"><svg class="ic"><use href="#i-invite"/></svg>초대 링크별 자동 역할</span>' + inviteChips(cp).map((t) => '<span class="str-inv-chip">' + esc(t) + '</span>').join('') + '</div>' : '') +
       '<div class="str-sec"><h3>역할 단계 <em>위에서부터 권한이 달라요</em></h3><div class="str-roles">' +
       s.roles.map((r) => '<div class="str-role" style="--rc:' + r.color + '"><span class="str-role-dot"></span><div style="min-width:0"><div class="str-role-n">' + esc(r.name) + '</div><div class="str-role-d">' + esc(r.desc) + '</div></div></div>').join('') +
       '</div></div>' +
@@ -921,6 +1112,7 @@
   }
 
   function renderModal() {
+    document.body.classList.toggle('modal-open', !!state.modal);
     if (!state.modal) { modalRoot.classList.remove('open'); modalRoot.innerHTML = ''; return; }
     if (state.modal === 'structure') modalRoot.innerHTML = structureHTML(currentConcept());
     else if (state.modal === 'price') modalRoot.innerHTML = priceHTML();
@@ -935,6 +1127,24 @@
     if (!state.modal) return;
     state.modal = null;
     renderModal();
+  }
+
+  /* ---------------- 맞춤 견적 ↔ 쇼룸 실시간 반영 ---------------- */
+  function applyCalcLive() {
+    const cp = currentConcept();
+    const prev = state.channel[cp.id];
+    ensureChannel(cp);
+    const moved = state.channel[cp.id] !== prev;
+    if (state.before) { renderSetupStrip(); return; }
+    renderSetupStrip();
+    renderSidebar();
+    renderMembers();
+    renderHeader();
+    renderChat({ top: moved });
+  }
+  function updateCalcUI() {
+    const foot = modalRoot.querySelector('.calc-foot');
+    if (foot) foot.innerHTML = calcFootHTML();
   }
 
   /* ---------------- 진입 안내 모달 ---------------- */
@@ -1126,7 +1336,21 @@
     }
     if (action === 'scrim') { closeDrawers(); return; }
     if (action === 'toggle-before') { state.before = !state.before; closeDrawers(); renderAll({ top: true }); return; }
-    if (action === 'open-price') { state.modal = 'price'; renderModal(); return; }
+    if (action === 'open-price') { state.priceTab = 'calc'; state.modal = 'price'; renderModal(); return; }
+    if (action === 'price-tab') { state.priceTab = el.dataset.tab === 'plans' ? 'plans' : 'calc'; renderModal(); return; }
+    if (action === 'calc-concept') {
+      const cid = el.dataset.id;
+      if (byId[cid] && state.concept !== cid) {
+        state.concept = cid;
+        ensureChannel(currentConcept());
+        renderAll({ top: true });
+      }
+      renderModal();
+      return;
+    }
+    if (action === 'calc-copy') { copyText(calcCopyText(), '복사됐어요! 카톡에 붙여넣기만 하세요'); return; }
+    if (action === 'calc-kakao') { copyText(calcCopyText(), '복사됐어요! 카톡에 붙여넣기만 하세요'); return; }
+    if (action === 'calc-view') { state.modal = null; renderModal(); toast('바뀐 쇼룸에 바로 반영됐어요'); return; }
     if (action === 'structure') { state.modal = 'structure'; renderModal(); return; }
     if (action === 'close-modal') { closeModal(); return; }
     if (action === 'copy-concept') {
@@ -1271,6 +1495,17 @@
 
   modalRoot.addEventListener('click', (ev) => {
     if (ev.target && ev.target.dataset && ev.target.dataset.ov === '1') closeModal();
+  });
+
+  /* 맞춤 견적 체크박스 — 체크 상태를 쇼룸에 즉시 반영 */
+  document.addEventListener('change', (ev) => {
+    const input = ev.target && ev.target.closest ? ev.target.closest('input[data-calc]') : null;
+    if (!input) return;
+    calcOn[input.dataset.calc] = input.checked;
+    const item = input.closest('.calc-item');
+    if (item) item.classList.toggle('on', input.checked);
+    applyCalcLive();
+    updateCalcUI();
   });
 
   document.addEventListener('keydown', (ev) => {
